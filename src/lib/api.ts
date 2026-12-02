@@ -155,16 +155,16 @@ export async function fetchComments(debateId: string): Promise<Comment[]> {
 /**
  * Post a comment. The caller validates (length, filter) first, and the
  * user must be signed in — comments are gated on sign-in, while voting
- * stays open to everyone. The insert carries only the signed-in fan's
- * user id: comments carry no voter_token at all (the column was dropped
- * so the database scanner stays green). The comment is the signed-in
- * user's own, so is_mine is true. The server enforces
- * auth.uid() = user_id.
+ * stays open to everyone. The insert carries this browser's OWN token
+ * to the server — that is not a leak — and the returned row omits
+ * voter_token entirely; the comment is the signed-in user's own, so
+ * is_mine is true. The server enforces auth.uid() = user_id.
  */
 export async function postComment(
   debateId: string,
   authorName: string,
   body: string,
+  voterToken: string,
   userId: string,
 ): Promise<Comment> {
   if (!supabaseConfigured || !supabase) {
@@ -172,7 +172,7 @@ export async function postComment(
   }
   const { data, error } = await supabase
     .from("comments")
-    .insert({ debate_id: debateId, author_name: authorName, body, user_id: userId })
+    .insert({ debate_id: debateId, voter_token: voterToken, author_name: authorName, body, user_id: userId })
     .select("id, debate_id, author_name, body, created_at")
     .single();
   if (error) throw new Error(error.message);
@@ -247,4 +247,61 @@ export async function fetchPastWinners(): Promise<PastWinner[]> {
   const { data, error } = await supabase.rpc("get_past_winners");
   if (error) throw new Error(error.message);
   return (data ?? []) as PastWinner[];
+}
+
+/**
+ * The all-time board: total points across all months, so long-time
+ * fans have a board that never resets. Same shape as the monthly
+ * board, served by the get_leaderboard_all_time RPC. Empty when
+ * unconfigured; throws when the amp-up SQL has not run yet.
+ */
+export async function fetchAllTimeLeaderboard(): Promise<LeaderboardEntry[]> {
+  if (!supabaseConfigured || !supabase) {
+    return [];
+  }
+  const { data, error } = await supabase.rpc("get_leaderboard_all_time");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as LeaderboardEntry[];
+}
+
+/**
+ * The top fans of one debate — points earned on that debate only
+ * (votes, comments, and likes on comments there), all-time. Served by
+ * the get_debate_leaderboard RPC. Empty when unconfigured; throws when
+ * the amp-up SQL has not run yet.
+ */
+export async function fetchDebateLeaderboard(debateId: string): Promise<LeaderboardEntry[]> {
+  if (!supabaseConfigured || !supabase) {
+    return [];
+  }
+  const { data, error } = await supabase.rpc("get_debate_leaderboard", { _debate: debateId });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as LeaderboardEntry[];
+}
+
+export interface MyRank {
+  /** My points this month (0 when I have not scored). */
+  points: number;
+  /** My rank this month, 1-based — null when I have not scored. */
+  rank: number | null;
+  /** My points as of the end of yesterday (UTC). */
+  points_yesterday: number;
+  /** My rank as of the end of yesterday — null when I had not scored. */
+  rank_yesterday: number | null;
+}
+
+/**
+ * Where the signed-in fan stands this month, and where they stood at
+ * the end of yesterday — the Your Rank card's arrow. Served by the
+ * get_my_rank RPC; null when signed out or unconfigured. Throws when
+ * the amp-up SQL has not run yet.
+ */
+export async function fetchMyRank(month: string): Promise<MyRank | null> {
+  if (!supabaseConfigured || !supabase) {
+    return null;
+  }
+  const { data, error } = await supabase.rpc("get_my_rank", { _month: month });
+  if (error) throw new Error(error.message);
+  const row = (data ?? [])[0] as MyRank | undefined;
+  return row ?? null;
 }

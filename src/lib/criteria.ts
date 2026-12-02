@@ -3,9 +3,12 @@
  * signed-in fans by their picks and arguments. The scoring below is the
  * whole rulebook, and it is mirrored by the SQL in
  * supabase/add-criteria.sql (goat_month_scores) — keep the two in sync:
- *   1 point per debate voted in that month (at most 10 — one per debate)
+ *   1 point per debate voted in that month (at most 22 — one per debate)
  *   2 points per comment posted that month
  *   1 point per like received on your comments that month
+ *   Some months double the points on one featured sport — see
+ *   src/lib/contests.ts (contestMultiplierForSport), mirrored by
+ *   public.goat_contest_multiplier in the SQL.
  * Ties break by earliest scoring activity. Only paying subscribers are
  * ranked — the server filters the board to subscribers; this module
  * scores whatever events it is given, so it stays testable in isolation.
@@ -17,8 +20,8 @@
 export const POINTS_PER_VOTE_DEBATE = 1;
 export const POINTS_PER_COMMENT = 2;
 export const POINTS_PER_LIKE_RECEIVED = 1;
-/** One point per debate, ten debates — the most vote points in a month. */
-export const MAX_VOTE_POINTS_PER_MONTH = 10;
+/** One point per debate, twenty-two debates — the most vote points in a month. */
+export const MAX_VOTE_POINTS_PER_MONTH = 22;
 
 export type ScoreEventKind = "vote" | "comment" | "like";
 
@@ -28,6 +31,9 @@ export interface ScoreEvent {
   kind: ScoreEventKind;
   /** Debate id, for votes — one point per distinct debate, not per vote. */
   debateId?: string;
+  /** The debate's sport, for monthly double-points months — events
+   * without a sport score at the plain 1 / 2 / 1 rate. */
+  sport?: string;
   /** ISO timestamp of the event. */
   at: string;
 }
@@ -74,52 +80,80 @@ export function monthLabel(key: string): string {
  * debate; comments and likes count per event. Sorted by points desc,
  * then earliest first scoring event. Fans with no scoring events do
  * not appear.
+ *
+ * `opts.month` + `opts.multiplierForSport` apply a month's twist: every
+ * event on a debate of the featured sport scores double (or whatever
+ * the multiplier says). Without them, the plain 1 / 2 / 1 rulebook
+ * applies — that is the behaviour the existing tests pin.
  */
-export function computeStandings(events: ScoreEvent[]): Standing[] {
+export function computeStandings(
+  events: ScoreEvent[],
+  opts?: {
+    month?: string;
+    multiplierForSport?: (month: string, sport: string) => number;
+  },
+): Standing[] {
   const byUser = new Map<
     string,
     {
       displayName: string;
-      debates: Set<string>;
-      comments: number;
-      likes: number;
+      debates: Map<string, number>;
+      commentCount: number;
+      commentPoints: number;
+      likeCount: number;
+      likePoints: number;
       firstAt: string;
     }
   >();
+  const multiplier = (event: ScoreEvent): number => {
+    if (!opts?.month || !opts.multiplierForSport || !event.sport) return 1;
+    return opts.multiplierForSport(opts.month, event.sport);
+  };
   for (const event of events) {
     let row = byUser.get(event.userId);
     if (!row) {
       row = {
         displayName: event.displayName,
-        debates: new Set<string>(),
-        comments: 0,
-        likes: 0,
+        debates: new Map<string, number>(),
+        commentCount: 0,
+        commentPoints: 0,
+        likeCount: 0,
+        likePoints: 0,
         firstAt: event.at,
       };
       byUser.set(event.userId, row);
     }
     if (event.at < row.firstAt) row.firstAt = event.at;
     if (event.kind === "vote") {
-      if (event.debateId) row.debates.add(event.debateId);
+      // One entry per distinct debate; the multiplier is fixed by the
+      // debate's sport, so a changed vote never double-counts.
+      if (event.debateId && !row.debates.has(event.debateId)) {
+        row.debates.set(event.debateId, multiplier(event));
+      }
     } else if (event.kind === "comment") {
-      row.comments += 1;
+      row.commentCount += 1;
+      row.commentPoints += POINTS_PER_COMMENT * multiplier(event);
     } else if (event.kind === "like") {
-      row.likes += 1;
+      row.likeCount += 1;
+      row.likePoints += POINTS_PER_LIKE_RECEIVED * multiplier(event);
     }
   }
   return [...byUser.entries()]
-    .map(([userId, row]) => ({
-      userId,
-      displayName: row.displayName,
-      votes: row.debates.size,
-      comments: row.comments,
-      likesReceived: row.likes,
-      points:
-        row.debates.size * POINTS_PER_VOTE_DEBATE +
-        row.comments * POINTS_PER_COMMENT +
-        row.likes * POINTS_PER_LIKE_RECEIVED,
-      firstScoredAt: row.firstAt,
-    }))
+    .map(([userId, row]) => {
+      const votePoints = [...row.debates.values()].reduce(
+        (sum, m) => sum + POINTS_PER_VOTE_DEBATE * m,
+        0,
+      );
+      return {
+        userId,
+        displayName: row.displayName,
+        votes: row.debates.size,
+        comments: row.commentCount,
+        likesReceived: row.likeCount,
+        points: votePoints + row.commentPoints + row.likePoints,
+        firstScoredAt: row.firstAt,
+      };
+    })
     .sort(
       (a, b) =>
         b.points - a.points ||
@@ -136,6 +170,7 @@ export const SCORING_RULES: string[] = [
   `${POINTS_PER_VOTE_DEBATE} point per debate you vote in — up to ${MAX_VOTE_POINTS_PER_MONTH} a month, one per debate.`,
   `${POINTS_PER_COMMENT} points per comment you post.`,
   `${POINTS_PER_LIKE_RECEIVED} point per like your comments get from other fans.`,
+  "Some months double the points on the featured sport — check this month's contest.",
   "Ties go to whoever scored first.",
   "Only subscribers are ranked — the contest is the subscription.",
 ];

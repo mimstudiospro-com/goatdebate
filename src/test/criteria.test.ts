@@ -12,14 +12,14 @@ import {
 } from "../lib/criteria";
 import type { ScoreEvent } from "../lib/criteria";
 
-function vote(userId: string, debateId: string, at: string): ScoreEvent {
-  return { userId, displayName: `Fan-${userId}`, kind: "vote", debateId, at };
+function vote(userId: string, debateId: string, at: string, sport?: string): ScoreEvent {
+  return { userId, displayName: `Fan-${userId}`, kind: "vote", debateId, sport, at };
 }
-function comment(userId: string, at: string): ScoreEvent {
-  return { userId, displayName: `Fan-${userId}`, kind: "comment", at };
+function comment(userId: string, at: string, sport?: string): ScoreEvent {
+  return { userId, displayName: `Fan-${userId}`, kind: "comment", sport, at };
 }
-function like(userId: string, at: string): ScoreEvent {
-  return { userId, displayName: `Fan-${userId}`, kind: "like", at };
+function like(userId: string, at: string, sport?: string): ScoreEvent {
+  return { userId, displayName: `Fan-${userId}`, kind: "like", sport, at };
 }
 
 describe("month helpers", () => {
@@ -68,13 +68,14 @@ describe("computeStandings", () => {
     expect(standings[0]).toMatchObject({ votes: 1, points: 1 });
   });
 
-  it("caps vote points at one per debate — ten debates, ten points max", () => {
-    const events = Array.from({ length: 10 }, (_, i) =>
-      vote("a", `d${i + 1}`, `2026-11-${String(i + 1).padStart(2, "0")}T10:00:00Z`),
+  it("caps vote points at one per debate — twenty-two debates, twenty-two points max", () => {
+    const events = Array.from({ length: 22 }, (_, i) =>
+      vote("a", `d${i + 1}`, `2026-11-${String((i % 28) + 1).padStart(2, "0")}T10:00:00Z`),
     );
     const standings = computeStandings(events);
-    expect(standings[0]?.votes).toBe(10);
+    expect(standings[0]?.votes).toBe(22);
     expect(standings[0]?.points).toBe(MAX_VOTE_POINTS_PER_MONTH);
+    expect(MAX_VOTE_POINTS_PER_MONTH).toBe(22);
   });
 
   it("ranks by points desc, ties by earliest scoring activity", () => {
@@ -100,6 +101,55 @@ describe("computeStandings", () => {
   });
 });
 
+describe("computeStandings with a monthly multiplier", () => {
+  const doubleTennis = {
+    month: "2027-04",
+    multiplierForSport: (month: string, sport: string) =>
+      month === "2027-04" && sport === "Tennis" ? 2 : 1,
+  };
+
+  it("doubles points on the featured sport — votes, comments and likes", () => {
+    const standings = computeStandings(
+      [
+        vote("a", "d1", "2027-04-02T10:00:00Z", "Tennis"),
+        vote("a", "d2", "2027-04-02T11:00:00Z", "Boxing"),
+        comment("a", "2027-04-03T10:00:00Z", "Tennis"),
+        like("a", "2027-04-04T10:00:00Z", "Tennis"),
+      ],
+      doubleTennis,
+    );
+    // 2 (tennis vote) + 1 (boxing vote) + 4 (tennis comment) + 2 (tennis like) = 9.
+    expect(standings[0]).toMatchObject({ votes: 2, comments: 1, likesReceived: 1, points: 9 });
+  });
+
+  it("keeps counts unmultiplied while points double", () => {
+    const standings = computeStandings(
+      [comment("a", "2027-04-03T10:00:00Z", "Tennis")],
+      doubleTennis,
+    );
+    expect(standings[0]).toMatchObject({ comments: 1, points: 4 });
+  });
+
+  it("counts a doubled debate once, however many times the vote changes", () => {
+    const standings = computeStandings(
+      [
+        vote("a", "d1", "2027-04-02T10:00:00Z", "Tennis"),
+        vote("a", "d1", "2027-04-05T10:00:00Z", "Tennis"),
+      ],
+      doubleTennis,
+    );
+    expect(standings[0]).toMatchObject({ votes: 1, points: 2 });
+  });
+
+  it("scores the plain rulebook when no multiplier is passed", () => {
+    const standings = computeStandings([
+      vote("a", "d1", "2027-04-02T10:00:00Z", "Tennis"),
+      comment("a", "2027-04-03T10:00:00Z", "Tennis"),
+    ]);
+    expect(standings[0]).toMatchObject({ votes: 1, comments: 1, points: 3 });
+  });
+});
+
 import { parseHash } from "../lib/routes";
 
 describe("criteria route", () => {
@@ -114,9 +164,11 @@ describe("scoring rulebook", () => {
   it("states the 1 / 2 / 1 rule and the subscribers-only board", () => {
     const joined = SCORING_RULES.join(" ");
     expect(joined).toMatch(/1 point per debate/);
+    expect(joined).toMatch(/up to 22 a month/);
     expect(joined).toMatch(/2 points per comment/);
     expect(joined).toMatch(/1 point per like/);
     expect(joined).toMatch(/Only subscribers are ranked/);
     expect(joined).toMatch(/Ties go to whoever scored first/);
+    expect(joined).toMatch(/double the points/);
   });
 });
