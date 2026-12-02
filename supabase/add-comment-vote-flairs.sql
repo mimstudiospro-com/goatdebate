@@ -15,6 +15,10 @@
 -- your own current vote for your own comments, so it is safe to deploy
 -- the client before or after this SQL runs.
 
+-- Drop the existing 1-arg version first: CREATE OR REPLACE cannot change
+-- a function's return type, and this version adds voted_contender_id.
+drop function if exists public.get_comments(uuid);
+
 create or replace function public.get_comments(_debate uuid)
 returns table (
   id uuid,

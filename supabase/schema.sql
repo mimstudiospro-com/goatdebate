@@ -509,6 +509,9 @@ grant execute on function public.cast_vote(uuid, uuid, text, uuid) to anon, auth
 -- 6g. get_comments serves likes and signed-in authorship -------------------
 -- The old token-based version must go first: the signature changes.
 drop function if exists public.get_comments(uuid, text);
+-- Drop the existing 1-arg version too: CREATE OR REPLACE cannot change a
+-- function's return type, and this version adds voted_contender_id.
+drop function if exists public.get_comments(uuid);
 create or replace function public.get_comments(_debate uuid)
 returns table (
   id uuid,
