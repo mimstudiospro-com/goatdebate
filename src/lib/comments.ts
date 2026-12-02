@@ -5,8 +5,8 @@ export interface Comment {
    * are none live, but the column allows it). Never an email. */
   user_id: string | null;
   /** True when this comment was posted by the signed-in user. Computed
-   * server-side by the get_comments RPC — the token itself never
-   * leaves the database, so no visitor can see another browser's. */
+   * server-side by the get_comments RPC from the signed-in user id —
+   * comments carry no browser token at all, so there is nothing to leak. */
   is_mine: boolean;
   author_name: string;
   body: string;

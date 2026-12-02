@@ -28,6 +28,22 @@ describe("voter_token never reaches the browser", () => {
     }
   });
 
+  it("the comments table has no voter_token column — the scanner finding is gone", () => {
+    // The comments CREATE TABLE block must not contain voter_token at
+    // all (votes still has its own — that table is RPC-only and is not
+    // flagged). The dead token-based get_comments is gone too: the only
+    // get_comments is the section-6g one, is_mine from the user id.
+    const commentsTable = schemaSql.match(
+      /create table if not exists public\.comments \(([\s\S]*?)\n\);/i,
+    );
+    expect(commentsTable).not.toBeNull();
+    expect(commentsTable![1]).not.toMatch(/voter_token/);
+    expect(schemaSql).not.toMatch(
+      /create or replace function public\.get_comments\(_debate uuid, _voter text\)/i,
+    );
+    expect(schemaSql).not.toMatch(/public\.comments\.voter_token/i);
+  });
+
   it("tallies and own votes come from the RPCs, not table reads", () => {
     expect(apiSrc).toMatch(/supabase\.rpc\("get_vote_counts"\)/);
     expect(apiSrc).toMatch(/supabase\.rpc\("get_my_votes",\s*\{\s*_voter: voterToken\s*\}\)/);
@@ -46,16 +62,17 @@ describe("voter_token never reaches the browser", () => {
     expect(debateCommentsSrc).not.toMatch(/\.voter_token\b/);
   });
 
-  it("the only voter_token the client sends is its OWN, in a write", () => {
-    // One occurrence: the insert payload in postComment. Sending the
-    // visitor's own token to the server is not exposure.
-    const occurrences = apiSrc.match(/voter_token/g) ?? [];
-    const codeOccurrences = apiSrc
-      .split("\n")
-      .filter((line) => line.includes("voter_token") && !line.trim().startsWith("*") && !line.trim().startsWith("//"));
-    expect(codeOccurrences).toHaveLength(1);
-    expect(codeOccurrences[0]).toMatch(/\.insert\(/);
-    expect(occurrences.length).toBeGreaterThanOrEqual(1);
+  it("postComment sends no voter_token — comments carry only the signed-in user id", () => {
+    // The comments.voter_token column is dropped (scanner fix): the
+    // insert must not mention it, and postComment takes no token argument.
+    const postCommentFn = apiSrc.slice(apiSrc.indexOf("export async function postComment"));
+    const postCommentBody = postCommentFn.slice(0, postCommentFn.indexOf("\n}\n"));
+    expect(postCommentBody).not.toMatch(/voter_token/);
+    expect(postCommentBody).not.toMatch(/voterToken/);
+    // The votes path is untouched: the browser's own token still goes
+    // to cast_vote / get_my_votes as the _voter argument.
+    expect(apiSrc).toMatch(/supabase\.rpc\("cast_vote",\s*\{/);
+    expect(apiSrc).toMatch(/supabase\.rpc\("get_my_votes",\s*\{\s*_voter: voterToken\s*\}\)/);
   });
 });
 

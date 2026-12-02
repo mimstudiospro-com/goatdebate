@@ -155,16 +155,16 @@ export async function fetchComments(debateId: string): Promise<Comment[]> {
 /**
  * Post a comment. The caller validates (length, filter) first, and the
  * user must be signed in — comments are gated on sign-in, while voting
- * stays open to everyone. The insert carries this browser's OWN token
- * to the server — that is not a leak — and the returned row omits
- * voter_token entirely; the comment is the signed-in user's own, so
- * is_mine is true. The server enforces auth.uid() = user_id.
+ * stays open to everyone. The insert carries only the signed-in fan's
+ * user id: comments carry no voter_token at all (the column was dropped
+ * so the database scanner stays green). The comment is the signed-in
+ * user's own, so is_mine is true. The server enforces
+ * auth.uid() = user_id.
  */
 export async function postComment(
   debateId: string,
   authorName: string,
   body: string,
-  voterToken: string,
   userId: string,
 ): Promise<Comment> {
   if (!supabaseConfigured || !supabase) {
@@ -172,7 +172,7 @@ export async function postComment(
   }
   const { data, error } = await supabase
     .from("comments")
-    .insert({ debate_id: debateId, voter_token: voterToken, author_name: authorName, body, user_id: userId })
+    .insert({ debate_id: debateId, author_name: authorName, body, user_id: userId })
     .select("id, debate_id, author_name, body, created_at")
     .single();
   if (error) throw new Error(error.message);

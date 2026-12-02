@@ -38,7 +38,7 @@
 --   debates     — one row per GOAT debate (slug, title, sport)
 --   contenders  — exactly two per debate (name, tagline, sort_order)
 --   votes       — one row per browser per debate; unique (debate_id, voter_token)
---   comments    — one row per comment (no sign-in; voter_token identifies the browser)
+--   comments    — one row per comment (sign-in required; authorship is the fan's user_id)
 --
 -- Voting goes through ONE SECURITY DEFINER RPC, cast_vote, which upserts
 -- by (debate_id, voter_token) so a browser can change its vote. Every
@@ -50,8 +50,8 @@
 -- votes has NO direct access at all (no policies, no grants): tallies
 -- come from get_vote_counts, a browser's own votes from get_my_votes,
 -- writes go through cast_vote only. comments are readable on the display
--- columns only (voter_token is excluded); the list is served by the
--- get_comments RPC, which returns an is_mine flag instead of the token.
+-- columns only; the list is served by the get_comments RPC, which
+-- returns an is_mine flag from the signed-in user id.
 -- Article writes require the admin role — see section 5.
 --
 -- This file's content is identical to supabase/schema.sql in this repo:
@@ -122,15 +122,15 @@ grant select on public.contenders to anon, authenticated;
 -- No grant on public.votes: RPC-only (see above).
 
 -- 2c. Comments table -------------------------------------------------------
--- Comments need a sign-in (section 6): voter_token still identifies the
--- browser (same token as votes), but authorship is the signed-in fan's
--- user_id. No comments are seeded. Moderation is client-side only in v1
+-- Comments need a sign-in (section 6): authorship is the signed-in fan's
+-- user_id. There is no voter_token column on comments at all — the
+-- scanner finding is gone because no token-named column exists on this
+-- table. No comments are seeded. Moderation is client-side only in v1
 -- (profanity/abuse filter in src/lib/comments.ts); the DB enforces the
 -- shape: non-empty body, max 500 chars, author name max 40 chars.
 create table if not exists public.comments (
   id uuid primary key default gen_random_uuid(),
   debate_id uuid not null references public.debates (id) on delete cascade,
-  voter_token text not null,
   author_name text not null,
   body text not null,
   created_at timestamptz not null default now(),
@@ -151,12 +151,10 @@ create policy "comments_public_read" on public.comments
 -- insert policy (auth.uid() = user_id). The DROP there removes this
 -- policy on databases where it was created by an earlier version.
 
--- The SELECT grant covers only the display columns: voter_token is
--- deliberately excluded, so no visitor can read another browser's
--- token. The list is served by get_comments (section 3b), which returns
--- an is_mine flag computed server-side. Inserts are authenticated-only
--- (section 6): a browser posts its OWN token plus its own user id,
--- which is not a leak.
+-- The SELECT grant covers only the display columns. The list is served
+-- by get_comments (section 6g), which returns an is_mine flag computed
+-- server-side from the signed-in user id. Inserts are authenticated-only
+-- (section 6): the row carries the caller's own user id.
 -- Lovable Cloud grants SELECT to anon/authenticated on new tables by
 -- default, so revoke the table-level grant first (verified Nov 26:
 -- without this, voter_token stayed readable in the main project).
@@ -196,11 +194,12 @@ $$;
 revoke all on function public.cast_vote(uuid, uuid, text) from public, anon;
 grant execute on function public.cast_vote(uuid, uuid, text) to anon, authenticated;
 
--- 3b. Read RPCs — the only read paths for votes and comments ---------------
+-- 3b. Read RPCs — the only read paths for votes ------------------------------
 -- These replace the old client-side table reads, which downloaded every
 -- voter_token. No response from any of these contains another browser's
--- token: tallies are bare counts, get_my_votes returns only rows for the
--- token the caller sends, and get_comments returns an is_mine flag.
+-- token: tallies are bare counts, and get_my_votes returns only rows for
+-- the token the caller sends. get_comments lives in section 6g now:
+-- is_mine comes from the signed-in user id, not a token.
 create or replace function public.get_vote_counts()
 returns table (debate_id uuid, contender_id uuid, votes bigint)
 language sql
@@ -231,34 +230,6 @@ $$;
 
 revoke all on function public.get_my_votes(text) from public, anon;
 grant execute on function public.get_my_votes(text) to anon, authenticated;
-
-create or replace function public.get_comments(_debate uuid, _voter text)
-returns table (
-  id uuid,
-  debate_id uuid,
-  author_name text,
-  body text,
-  created_at timestamptz,
-  is_mine boolean
-)
-language sql
-security definer
-set search_path = ''
-as $$
-  select
-    public.comments.id,
-    public.comments.debate_id,
-    public.comments.author_name,
-    public.comments.body,
-    public.comments.created_at,
-    (public.comments.voter_token = _voter) as is_mine
-  from public.comments
-  where public.comments.debate_id = _debate
-  order by public.comments.created_at desc;
-$$;
-
-revoke all on function public.get_comments(uuid, text) from public, anon;
-grant execute on function public.get_comments(uuid, text) to anon, authenticated;
 
 -- 4. Seed debates (idempotent) ---------------------------------------------
 -- Fixed UUIDs match src/lib/debates.ts exactly, so the app's offline
@@ -780,7 +751,7 @@ create index if not exists subscriptions_stripe_subscription_id_idx
 --   where proname in ('cast_vote', 'get_vote_counts', 'get_my_votes', 'get_comments');
 --   -- expect all four prosecdef true, proconfig ["search_path=\"\""]
 -- select has_table_privilege('anon', 'public.votes', 'SELECT');                    -- expect false
--- select has_column_privilege('anon', 'public.comments', 'voter_token', 'SELECT'); -- expect false
+-- select column_name from information_schema.columns where table_schema = 'public' and table_name = 'comments' and column_name = 'voter_token'; -- expect 0 rows: no token column on comments
 -- select has_column_privilege('anon', 'public.comments', 'body', 'SELECT');        -- expect true
 -- Signed in as the admin: select public.has_role(auth.uid(), 'admin');             -- expect true
 -- select to_regclass('public.admins');  -- expect null: no admins table in the main project

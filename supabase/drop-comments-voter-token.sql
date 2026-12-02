@@ -1,0 +1,46 @@
+-- ================= GOAT Debate — drop comments.voter_token =================
+--
+-- Run ONCE in EACH database that has the GOAT comments table:
+--   1. the MAIN mimstudiospro project (freqksgnswajwhfbubec) — the live DB
+--   2. the Lovable GOAT project's Cloud DB (only if its comments table
+--      still has the column; the DROP is IF EXISTS, so it is safe either way)
+-- Do NOT run this on the retiring GOAT project (kawpqwfucxubjtpsgfcq).
+-- Run it in the SQL editor (Lovable Cloud: Database > Manage > SQL editor).
+-- Idempotent: safe to run again (DROP ... IF EXISTS).
+--
+-- Why: Lovable's database security scanner flags public.comments as a
+-- critical finding because it has an open read policy (USING (true))
+-- while containing a column named voter_token. The token was already
+-- shielded in practice (column-level SELECT grant excluded it, and the
+-- live get_comments RPC computes is_mine from the signed-in user id),
+-- but the scanner flags the pattern — so the column leaves the table.
+--
+-- ORDERING — read before running: deploy the matching app code FIRST
+-- (commit "Drop comments.voter_token": postComment no longer sends the
+-- token). Between that deploy and this SQL, comment posting errors
+-- (the column is NOT NULL until dropped), so run this promptly after
+-- the deploy lands. Once it has run, posting works again and the
+-- scanner finding is gone. Live data: 0 comments, so nothing is lost.
+-- votes.voter_token is untouched — voting is unchanged.
+--
+-- Drop the dead token-based get_comments FIRST: on databases where
+-- add-criteria.sql never ran (e.g. the Lovable import copy), it still
+-- exists and depends on comments.voter_token, which would block the
+-- DROP COLUMN. In the main project it is already gone (no-op).
+drop function if exists public.get_comments(uuid, text);
+
+-- The column itself. 0 live comments: nothing is lost.
+alter table public.comments drop column if exists voter_token;
+
+-- Verification (run one at a time in the SQL editor):
+-- select column_name from information_schema.columns
+--   where table_schema = 'public' and table_name = 'comments'
+--   and column_name = 'voter_token';
+--   -- expect 0 rows: no token column on comments
+-- select count(*) from public.comments; -- expect 0, unchanged
+-- select count(*) from public.votes;    -- expect 1, unchanged (Football, Ronaldo)
+-- select public.get_comments('11111111-1111-4111-8111-111111111111');
+--   -- expect 0 rows, no error: the list RPC still works
+-- After this runs, Lovable's scanner should clear the comments finding.
+-- The remaining debates/contenders public-read and SECURITY DEFINER
+-- warnings are intentional (public voting site, no accounts) and stay.

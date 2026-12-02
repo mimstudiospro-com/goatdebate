@@ -8,7 +8,7 @@ import {
   validateComment,
 } from "../lib/comments";
 import type { Comment } from "../lib/comments";
-import { formatVotes, getVoterToken } from "../lib/votes";
+import { formatVotes } from "../lib/votes";
 
 /**
  * The thread under a debate. Anyone can read it — but posting takes a
@@ -35,7 +35,6 @@ export default function DebateComments({
   const [likingId, setLikingId] = useState<string | null>(null);
 
   const { user } = useSession();
-  const myToken = getVoterToken();
 
   const load = useCallback(async () => {
     try {
@@ -74,7 +73,7 @@ export default function DebateComments({
     setPostError(null);
     setPosted(false);
     try {
-      await postComment(debateId, validation.authorName, validation.body, myToken, user.id);
+      await postComment(debateId, validation.authorName, validation.body, user.id);
       setBody("");
       setPosted(true);
       await load();
