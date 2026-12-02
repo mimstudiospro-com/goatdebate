@@ -1,12 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #0a0a0c;
+  --color-canvas: #09090b;
   --color-panel: #141419;
   --color-panel-2: #1c1c22;
   --color-line: #26262e;
   --color-gold: #f5c518;
   --color-gold-deep: #d9a80a;
+  /* Championship Arena: Contender A (gold) vs Contender B (cyan). */
+  --color-rival-a: #f59e0b;
+  --color-rival-b: #06b6d4;
+  /* Condensed athletic headline face (Oswald, loaded in index.html). */
+  --font-display: "Oswald", "Arial Narrow", "Helvetica Neue Condensed", system-ui, sans-serif;
 }
 
 html {
@@ -133,4 +138,48 @@ body {
 
 .rise {
   animation: rise 400ms ease-out both;
+}
+
+/* Championship Arena: the LIVE indicator dot pulses. */
+@keyframes live-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.live-dot {
+  animation: live-dot 1.4s ease-in-out infinite;
+}
+
+/* Championship Arena: confetti particles burst outward and fade.
+ * Each particle sets --tx / --ty (travel) and --rot (spin) inline. */
+@keyframes confetti-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, -60px)) rotate(var(--rot, 180deg))
+      scale(0.4);
+  }
+}
+
+.confetti-particle {
+  animation: confetti-burst 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Championship Arena: a soft radial spotlight behind the leader. */
+.arena-spotlight {
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 40%,
+    color-mix(in srgb, var(--spot-color, #f59e0b) 18%, transparent),
+    transparent 70%
+  );
 }

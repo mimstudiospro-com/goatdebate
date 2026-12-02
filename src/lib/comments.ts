@@ -14,6 +14,13 @@ export interface Comment {
   /** Likes on this comment, and whether the signed-in user liked it. */
   like_count: number;
   liked_by_me: boolean;
+  /**
+   * The contender this comment's author voted for on this debate, when
+   * known (served by get_comments once the vote-flair SQL has run).
+   * Null when the author has not voted here. Used for the
+   * "Voted for X" flair — never a token, just a contender id.
+   */
+  voted_contender_id?: string | null;
 }
 
 export const MAX_COMMENT_LENGTH = 500;

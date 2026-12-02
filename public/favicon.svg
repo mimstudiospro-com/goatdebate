@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="goatGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="50%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#B45309" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="#0E0E12" />
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="url(#goatGold)" stroke-width="1.5" stroke-opacity="0.3" />
+  <path d="M22 20 L27 25 L32 17 L37 25 L42 20 L40 28 L24 28 Z" fill="url(#goatGold)" />
+  <path d="M20 29 C14 22 13 36 21 41 C25 43 28 39 27 34" stroke="url(#goatGold)" stroke-width="3" stroke-linecap="round" fill="none" />
+  <path d="M44 29 C50 22 51 36 43 41 C39 43 36 39 37 34" stroke="url(#goatGold)" stroke-width="3" stroke-linecap="round" fill="none" />
+  <path d="M27 33 L32 49 L37 33 Z" fill="url(#goatGold)" />
+</svg>

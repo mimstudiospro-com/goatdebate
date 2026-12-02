@@ -647,6 +647,55 @@ export function initials(name: string): string {
     .toUpperCase();
 }
 
+/**
+ * Championship Arena filter pills. Every debate's sport maps to one
+ * pill; sports outside the five pills (American Football, Golf, Pop
+ * Music, Olympics, Hockey, Baseball, Gymnastics) are "Other" and only
+ * show under All. The pill labels are the plan's exact set.
+ */
+export type SportFilter = "All" | "Football" | "Basketball" | "Tennis" | "F1" | "Combat";
+
+export const SPORT_FILTERS: SportFilter[] = [
+  "All",
+  "Football",
+  "Basketball",
+  "Tennis",
+  "F1",
+  "Combat",
+];
+
+export function sportCategory(sport: string): Exclude<SportFilter, "All"> | "Other" {
+  if (sport === "Football") return "Football";
+  if (sport === "Basketball" || sport === "Women's Basketball") return "Basketball";
+  if (sport === "Tennis" || sport === "Women's Tennis") return "Tennis";
+  if (sport === "Formula 1") return "F1";
+  if (sport === "Boxing") return "Combat";
+  return "Other";
+}
+
+/** Micro-icon per filter pill (and per debate card sport tag). */
+export function sportIcon(filter: SportFilter | "Other"): string {
+  switch (filter) {
+    case "Football":
+      return "⚽";
+    case "Basketball":
+      return "🏀";
+    case "Tennis":
+      return "🎾";
+    case "F1":
+      return "🏎️";
+    case "Combat":
+      return "🥊";
+    default:
+      return "🏆";
+  }
+}
+
+/** Last name (or the single name) — the short form used in bars and flairs. */
+export function shortName(name: string): string {
+  return name.split(" ").pop() ?? name;
+}
+
 export function debateBySlug(slug: string): Debate | undefined {
   return SEED_DEBATES.find((d) => d.slug === slug);
 }

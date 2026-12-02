@@ -127,15 +127,14 @@ grant select on public.contenders to anon, authenticated;
 -- No grant on public.votes: RPC-only (see above).
 
 -- 2c. Comments table -------------------------------------------------------
--- Comments need a sign-in (section 6): voter_token still identifies the
--- browser (same token as votes), but authorship is the signed-in fan's
--- user_id. No comments are seeded. Moderation is client-side only in v1
+-- Comments need a sign-in (section 6): authorship is the signed-in fan's
+-- user_id (the old voter_token column was dropped — see
+-- drop-comments-voter-token.sql). No comments are seeded. Moderation is client-side only in v1
 -- (profanity/abuse filter in src/lib/comments.ts); the DB enforces the
 -- shape: non-empty body, max 500 chars, author name max 40 chars.
 create table if not exists public.comments (
   id uuid primary key default gen_random_uuid(),
   debate_id uuid not null references public.debates (id) on delete cascade,
-  voter_token text not null,
   author_name text not null,
   body text not null,
   created_at timestamptz not null default now(),
@@ -156,12 +155,12 @@ create policy "comments_public_read" on public.comments
 -- insert policy (auth.uid() = user_id). The DROP there removes this
 -- policy on databases where it was created by an earlier version.
 
--- The SELECT grant covers only the display columns: voter_token is
--- deliberately excluded, so no visitor can read another browser's
--- token. The list is served by get_comments (section 3b), which returns
--- an is_mine flag computed server-side. Inserts are authenticated-only
--- (section 6): a browser posts its OWN token plus its own user id,
--- which is not a leak.
+-- The SELECT grant covers only the display columns. The list is served
+-- by get_comments (section 6g), which returns an is_mine flag computed
+-- server-side from the signed-in user id. Inserts are authenticated-only
+-- (section 6): a browser posts its own user id, which is not a leak.
+-- (The old comments.voter_token column was dropped; see
+-- drop-comments-voter-token.sql.)
 -- Lovable Cloud grants SELECT to anon/authenticated on new tables by
 -- default, so revoke the table-level grant first (verified Nov 26:
 -- without this, voter_token stayed readable in the main project).
@@ -201,11 +200,14 @@ $$;
 revoke all on function public.cast_vote(uuid, uuid, text) from public, anon;
 grant execute on function public.cast_vote(uuid, uuid, text) to anon, authenticated;
 
--- 3b. Read RPCs — the only read paths for votes and comments ---------------
+-- 3b. Read RPCs — the only read paths for votes -----------------------------
 -- These replace the old client-side table reads, which downloaded every
 -- voter_token. No response from any of these contains another browser's
--- token: tallies are bare counts, get_my_votes returns only rows for the
--- token the caller sends, and get_comments returns an is_mine flag.
+-- token: tallies are bare counts, and get_my_votes returns only rows for
+-- the token the caller sends. (The comment list RPC, get_comments, lives
+-- in section 6g: it returns an is_mine flag from the signed-in user id
+-- plus like counts. The old token-based get_comments(_debate, _voter)
+-- is gone — the comments.voter_token column was dropped.)
 create or replace function public.get_vote_counts()
 returns table (debate_id uuid, contender_id uuid, votes bigint)
 language sql
@@ -236,34 +238,6 @@ $$;
 
 revoke all on function public.get_my_votes(text) from public, anon;
 grant execute on function public.get_my_votes(text) to anon, authenticated;
-
-create or replace function public.get_comments(_debate uuid, _voter text)
-returns table (
-  id uuid,
-  debate_id uuid,
-  author_name text,
-  body text,
-  created_at timestamptz,
-  is_mine boolean
-)
-language sql
-security definer
-set search_path = ''
-as $$
-  select
-    public.comments.id,
-    public.comments.debate_id,
-    public.comments.author_name,
-    public.comments.body,
-    public.comments.created_at,
-    (public.comments.voter_token = _voter) as is_mine
-  from public.comments
-  where public.comments.debate_id = _debate
-  order by public.comments.created_at desc;
-$$;
-
-revoke all on function public.get_comments(uuid, text) from public, anon;
-grant execute on function public.get_comments(uuid, text) to anon, authenticated;
 
 -- 4. Seed debates (idempotent) ---------------------------------------------
 -- Fixed UUIDs match src/lib/debates.ts exactly, so the app's offline
@@ -545,7 +519,8 @@ returns table (
   created_at timestamptz,
   is_mine boolean,
   like_count bigint,
-  liked_by_me boolean
+  liked_by_me boolean,
+  voted_contender_id uuid
 )
 language sql
 security definer
@@ -560,9 +535,11 @@ as $$
     c.created_at,
     (c.user_id is not null and c.user_id = auth.uid()) as is_mine,
     count(l.user_id)::bigint as like_count,
-    coalesce(bool_or(l.user_id = auth.uid()), false) as liked_by_me
+    coalesce(bool_or(l.user_id = auth.uid()), false) as liked_by_me,
+    max(v.contender_id) as voted_contender_id
   from public.comments c
   left join public.comment_likes l on l.comment_id = c.id
+  left join public.votes v on v.user_id = c.user_id and v.debate_id = c.debate_id
   where c.debate_id = _debate
   group by c.id, c.debate_id, c.user_id, c.author_name, c.body, c.created_at
   order by c.created_at desc;

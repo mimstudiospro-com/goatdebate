@@ -5,7 +5,10 @@ import { consumeOAuthReturn, fetchIsAdmin, getDisplayName, signOut, useSession }
 import { parseHash } from "./lib/routes";
 import type { Route } from "./lib/routes";
 import { supabaseConfigured } from "./lib/supabase";
-import { getVoterToken } from "./lib/votes";
+import { getVoterToken, formatVotes } from "./lib/votes";
+import { SPORT_FILTERS, sportCategory, sportIcon } from "./lib/debates";
+import type { SportFilter } from "./lib/debates";
+import AnimatedNumber from "./components/AnimatedNumber";
 import DebateCard from "./components/DebateCard";
 import DebatePage from "./components/DebatePage";
 import SignInPage from "./components/SignInPage";
@@ -28,6 +31,8 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const { user } = useSession();
   const [isAdmin, setIsAdmin] = useState(false);
+  // Championship Arena: which sport's debates to show on the homepage.
+  const [filter, setFilter] = useState<SportFilter>("All");
 
   useEffect(() => {
     const onHash = () => {
@@ -92,7 +97,7 @@ export default function App() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4">
           <a href="#/" className="flex items-center gap-2">
             <img
-              src="/goat-mark.webp"
+              src="/favicon.svg"
               alt="GOAT Debate"
               className="h-8 w-8"
             />
@@ -161,7 +166,20 @@ export default function App() {
         ) : (
           <>
             <section className="pb-8 pt-10 text-center sm:pt-14">
-              <h1 className="text-5xl font-black leading-[0.95] tracking-tight sm:text-7xl">
+              {/* Live total-votes counter — computed from the real
+                  tally RPCs, never a hardcoded number. */}
+              <div className="flex justify-center">
+                <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-1.5 text-sm font-bold text-amber-300">
+                  <span className="live-dot inline-block h-2 w-2 rounded-full bg-red-500" />
+                  LIVE ·{" "}
+                  <AnimatedNumber
+                    value={items.reduce((sum, it) => sum + it.tally.total, 0)}
+                    format={(n) => formatVotes(n)}
+                  />{" "}
+                  votes cast
+                </span>
+              </div>
+              <h1 className="mt-5 font-display text-6xl font-semibold leading-[0.95] tracking-wide sm:text-8xl">
                 WHO IS THE <span className="text-gold">GOAT?</span>
               </h1>
               <p className="mx-auto mt-4 max-w-md text-lg text-zinc-400">
@@ -186,10 +204,46 @@ export default function App() {
             ) : (
               <>
                 <VoteOfTheDay items={items} />
-                <div className="mt-10 grid gap-4 md:grid-cols-2">
-                  {items.map((item) => (
-                    <DebateCard key={item.debate.id} item={item} />
-                  ))}
+                {/* Championship Arena: sport filter pills. */}
+                <div
+                  className="mt-10 flex flex-wrap justify-center gap-2"
+                  role="group"
+                  aria-label="Filter debates by sport"
+                >
+                  {SPORT_FILTERS.map((pill) => {
+                    const count =
+                      pill === "All"
+                        ? items.length
+                        : items.filter((it) => sportCategory(it.debate.sport) === pill).length;
+                    const active = filter === pill;
+                    return (
+                      <button
+                        key={pill}
+                        type="button"
+                        onClick={() => setFilter(pill)}
+                        aria-pressed={active}
+                        className={`rounded-full border px-4 py-2 text-sm font-bold transition-all ${
+                          active
+                            ? "border-amber-400 bg-amber-400 text-black shadow-[0_0_16px_rgba(245,158,11,0.4)]"
+                            : "border-white/15 bg-white/[0.03] text-zinc-300 hover:border-white/40 hover:text-white"
+                        }`}
+                      >
+                        {sportIcon(pill)} {pill}{" "}
+                        <span className={active ? "text-black/60" : "text-zinc-500"}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-6 grid gap-4 md:grid-cols-2">
+                  {items
+                    .filter(
+                      (item) => filter === "All" || sportCategory(item.debate.sport) === filter,
+                    )
+                    .map((item) => (
+                      <DebateCard key={item.debate.id} item={item} />
+                    ))}
                 </div>
                 <div className="mt-10">
                   <StreakCard />
@@ -203,10 +257,13 @@ export default function App() {
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-zinc-500 sm:flex-row">
-          <span>
-            <span className="font-black text-zinc-300">GOAT Debate</span> — one vote per
-            browser, per debate. Change your mind anytime.
-            <span className="text-zinc-400"> No refunds on bad takes.</span>
+          <span className="flex items-center gap-2">
+            <img src="/favicon.svg" alt="" aria-hidden="true" className="h-5 w-5" />
+            <span>
+              <span className="font-black text-zinc-300">GOAT Debate</span> — one vote per
+              browser, per debate. Change your mind anytime.
+              <span className="text-zinc-400"> No refunds on bad takes.</span>
+            </span>
           </span>
           <span className="flex items-center gap-4">
             <a href="#/criteria" className="font-bold text-zinc-400 hover:text-gold">

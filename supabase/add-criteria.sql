@@ -182,7 +182,8 @@ returns table (
   created_at timestamptz,
   is_mine boolean,
   like_count bigint,
-  liked_by_me boolean
+  liked_by_me boolean,
+  voted_contender_id uuid
 )
 language sql
 security definer
@@ -197,9 +198,11 @@ as $$
     c.created_at,
     (c.user_id is not null and c.user_id = auth.uid()) as is_mine,
     count(l.user_id)::bigint as like_count,
-    coalesce(bool_or(l.user_id = auth.uid()), false) as liked_by_me
+    coalesce(bool_or(l.user_id = auth.uid()), false) as liked_by_me,
+    max(v.contender_id) as voted_contender_id
   from public.comments c
   left join public.comment_likes l on l.comment_id = c.id
+  left join public.votes v on v.user_id = c.user_id and v.debate_id = c.debate_id
   where c.debate_id = _debate
   group by c.id, c.debate_id, c.user_id, c.author_name, c.body, c.created_at
   order by c.created_at desc;

@@ -17,7 +17,8 @@ import {
 } from "../lib/subscriptions";
 import type { Subscription } from "../lib/subscriptions";
 import { earnedLocalBadges, localFanStats, recordComment } from "../lib/engagement";
-import { formatVotes, getVoterToken } from "../lib/votes";
+import { shortName } from "../lib/debates";
+import { formatVotes } from "../lib/votes";
 
 /**
  * The thread under a debate. Anyone can read it — but posting takes a
@@ -26,13 +27,22 @@ import { formatVotes, getVoterToken } from "../lib/votes";
  * fan's comments carry their display name and feed their GOAT of
  * Criteria points (2 per comment, plus 1 per like the comment gets).
  * Liking stays free for signed-in fans.
+ *
+ * Vote flairs: a comment shows "Voted for X" when the author's vote on
+ * this debate is known — from the get_comments RPC's
+ * voted_contender_id (once the vote-flair SQL has run), or, for your
+ * own comments, from your current vote passed in as myVote.
  */
 export default function DebateComments({
   debateId,
   commentsEnabled,
+  myVote,
+  contenders,
 }: {
   debateId: string;
   commentsEnabled: boolean;
+  myVote?: string | null;
+  contenders?: { id: string; name: string }[];
 }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,7 +55,6 @@ export default function DebateComments({
   const [likingId, setLikingId] = useState<string | null>(null);
 
   const { user } = useSession();
-  const myToken = getVoterToken();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [subLoading, setSubLoading] = useState(true);
   const [myBadges] = useState(() => earnedLocalBadges(localFanStats()));
@@ -112,7 +121,7 @@ export default function DebateComments({
     setPosted(false);
     try {
       const wasFirst = comments.length === 0;
-      await postComment(debateId, validation.authorName, validation.body, myToken, user.id);
+      await postComment(debateId, validation.authorName, validation.body, user.id);
       // A successful comment feeds the First Comment / Debate Starter badges.
       recordComment(wasFirst);
       setBody("");
@@ -168,7 +177,13 @@ export default function DebateComments({
         </p>
       ) : (
         <ul className="mt-6 space-y-4">
-          {comments.map((c) => (
+          {comments.map((c) => {
+            // Vote flair: the RPC's voted_contender_id when the server
+            // knows it; for your own comments, your current vote.
+            const votedId = c.voted_contender_id ?? (c.is_mine ? myVote : null) ?? null;
+            const votedFor = contenders?.find((ct) => ct.id === votedId) ?? null;
+            const isContenderA = contenders?.[0]?.id === votedId;
+            return (
             <li key={c.id} className="rounded-2xl border border-line bg-panel p-4">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-sm font-bold text-white">
@@ -176,6 +191,15 @@ export default function DebateComments({
                   {c.is_mine && (
                     <span className="ml-2 rounded-full bg-gold px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-black">
                       You
+                    </span>
+                  )}
+                  {votedFor && (
+                    <span
+                      className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-black ${
+                        isContenderA ? "bg-rival-a" : "bg-rival-b"
+                      }`}
+                    >
+                      Voted for {shortName(votedFor.name)}
                     </span>
                   )}
                   {c.is_mine &&
@@ -212,7 +236,8 @@ export default function DebateComments({
                 </button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 
