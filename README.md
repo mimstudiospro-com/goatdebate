@@ -2,13 +2,18 @@
 
 Settle it. Vote for your GOAT.
 
-A mobile-first voting app: 9 launch debates (Messi vs Ronaldo, Jordan vs
-LeBron, Brady vs Montana, Ali vs Tyson, Federer vs Nadal, Serena Williams
-vs Steffi Graf, Hamilton vs Schumacher, Woods vs Nicklaus, Pelé vs
-Maradona). One vote per browser per debate — change your mind anytime.
-Live results, percentages, and a share link per debate.
+A mobile-first voting app: 22 debates (the 10 launch debates plus 12
+more — Phelps vs Bolt, Gretzky vs Orr, Ruth vs Aaron, Biles vs
+Comaneci, Djokovic vs Nadal, Jackson vs Prince, Mayweather vs
+Pacquiao, Verstappen vs Senna, Curry vs Magic, Kobe vs LeBron, Wilt vs
+Russell, Taurasi vs Bird). One vote per browser per debate — change
+your mind anytime. Live results, percentages, and a share link per
+debate.
 
-No sign-in, no comments, no ads in v1. English only.
+Voting is free for everyone. Commenting takes a $1/month subscription
+($10/year) via Stripe Payment Links; the GOAT of Criteria is a monthly
+subscriber contest with a different theme every month, plus all-time
+and per-debate boards. English only.
 
 ## Stack
 
@@ -26,7 +31,12 @@ npm run dev
 
 Apply `supabase/schema.sql` once in the Lovable Cloud SQL editor. It creates
 `debates`, `contenders`, `votes`, the RLS policies, the `cast_vote` RPC
-(SECURITY DEFINER, `SET search_path = ''`), and seeds the 9 debates.
+(SECURITY DEFINER, `SET search_path = ''`), and seeds the 22 debates.
+The amp-up SQL lives in `supabase/add-amp-up.sql` (monthly contest
+multipliers, all-time / per-debate / my-rank boards, subscription-gated
+comments), with `supabase/add-debates-11-to-22.sql` and
+`supabase/add-articles-amp-up.sql` for the new debates and articles —
+run all three once in the main project's SQL editor.
 
 ## Configure
 
