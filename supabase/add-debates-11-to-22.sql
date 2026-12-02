@@ -26,7 +26,7 @@ insert into public.debates (id, slug, title, sport) values
   ('d3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d1', 'curry-vs-magic', 'Curry vs Magic', 'Basketball'),
   ('e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1', 'kobe-vs-lebron', 'Kobe vs LeBron', 'Basketball'),
   ('e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e1', 'wilt-vs-russell', 'Wilt vs Russell', 'Basketball'),
-  ('e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e1', 'taurasi-vs-bird', 'Taurasi vs Bird', 'Women's Basketball')
+  ('e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e1', 'taurasi-vs-bird', 'Taurasi vs Bird', 'Women''s Basketball')
 on conflict (slug) do nothing;
 
 insert into public.contenders (id, debate_id, name, tagline, sort_order) values
