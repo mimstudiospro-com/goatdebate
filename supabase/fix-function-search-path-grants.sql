@@ -23,8 +23,10 @@
 --
 -- Note on cast_vote: the live signature is the 4-argument one
 -- (uuid, uuid, text, uuid) from schema.sql section 6f, which dropped
--- the 3-argument version. The 3-argument form is included below with
--- IF EXISTS so this file is safe on a database where it still exists.
+-- the 3-argument version. The 3-argument form is already gone, so
+-- there is no guard for it here (an "ALTER FUNCTION IF EXISTS ... SET"
+-- line was removed — the Lovable SQL editor rejects it with a syntax
+-- error).
 --
 -- Verification (run one at a time in the SQL editor):
 --   select proname, prosecdef, proconfig from pg_proc
