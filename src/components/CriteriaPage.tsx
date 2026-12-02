@@ -1,22 +1,28 @@
 import { useEffect, useState } from "react";
-import { fetchLeaderboard, fetchPastWinners } from "../lib/api";
+import { fetchAllTimeLeaderboard, fetchLeaderboard, fetchPastWinners } from "../lib/api";
 import type { LeaderboardEntry, PastWinner } from "../lib/api";
 import { useSession } from "../lib/auth";
 import { currentMonthKey, monthLabel } from "../lib/criteria";
 import { fetchMySubscription } from "../lib/subscriptions";
 import type { Subscription } from "../lib/subscriptions";
 import { CriteriaBoard, HowItWorks } from "./CriteriaBoard";
+import ContestSection from "./ContestSection";
+import StreakCard from "./StreakCard";
 import SubscribeSection from "./SubscribeSection";
+import YourRankCard from "./YourRankCard";
 
 /**
- * The GOAT of Criteria page: this month's subscriber board, the
- * scoring rulebook, past months' crowned fans, and the subscribe
- * cards. The board itself is visible to everyone — logged out, free
- * fan, or subscriber — but only subscribers are ranked on it.
+ * The GOAT of Criteria page: this month's contest, the subscriber
+ * board (monthly or all-time), the scoring rulebook, past months'
+ * crowned fans, and the subscribe cards. The board itself is visible
+ * to everyone — logged out, free fan, or subscriber — but only
+ * subscribers are ranked on it.
  */
 export default function CriteriaPage() {
   const { user } = useSession();
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [allTimeEntries, setAllTimeEntries] = useState<LeaderboardEntry[]>([]);
+  const [boardView, setBoardView] = useState<"monthly" | "alltime">("monthly");
   const [winners, setWinners] = useState<PastWinner[]>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,6 +50,23 @@ export default function CriteriaPage() {
       cancelled = true;
     };
   }, [month]);
+
+  // The all-time board lives in the amp-up SQL: best-effort, like the
+  // home section — a missing RPC hides the tab instead of breaking
+  // the page.
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAllTimeLeaderboard()
+      .then((rows) => {
+        if (!cancelled) setAllTimeEntries(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setAllTimeEntries([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,15 +109,53 @@ export default function CriteriaPage() {
       ) : (
         <>
           <div className="mx-auto mt-10 max-w-2xl">
-            <CriteriaBoard entries={entries} />
+            <ContestSection month={month} />
+          </div>
+
+          <div className="mx-auto mt-10 max-w-2xl">
+            <div className="flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setBoardView("monthly")}
+                aria-pressed={boardView === "monthly"}
+                className={`rounded-full px-4 py-2 text-xs font-black uppercase tracking-wide transition-colors ${
+                  boardView === "monthly"
+                    ? "bg-gold text-black"
+                    : "border border-line bg-panel text-zinc-300 hover:border-gold"
+                }`}
+              >
+                This month
+              </button>
+              <button
+                type="button"
+                onClick={() => setBoardView("alltime")}
+                aria-pressed={boardView === "alltime"}
+                className={`rounded-full px-4 py-2 text-xs font-black uppercase tracking-wide transition-colors ${
+                  boardView === "alltime"
+                    ? "bg-gold text-black"
+                    : "border border-line bg-panel text-zinc-300 hover:border-gold"
+                }`}
+              >
+                All time
+              </button>
+            </div>
+            <CriteriaBoard
+              entries={boardView === "monthly" ? entries : allTimeEntries}
+            />
+            {boardView === "alltime" && allTimeEntries.length === 0 && (
+              <p className="py-2 text-center text-xs text-zinc-500">
+                The all-time board opens once the amp-up update is live.
+              </p>
+            )}
+            {user && <YourRankCard month={month} />}
             {!user && (
               <div className="mt-6 rounded-2xl border border-line bg-panel p-4 text-center">
                 <p className="text-sm font-bold text-zinc-100">
                   Sign in to see where you stand
                 </p>
                 <p className="mt-1 text-sm text-zinc-400">
-                  A free account lets you vote, comment, and climb — subscribe
-                  to be ranked.
+                  A free account lets you vote and climb — subscribe to be
+                  ranked and to comment.
                 </p>
                 <a
                   href="#/signin"
@@ -105,6 +166,10 @@ export default function CriteriaPage() {
               </div>
             )}
             {user && <SubscribeSection subscription={subscription} userId={user.id} />}
+          </div>
+
+          <div className="mx-auto mt-8 max-w-2xl">
+            <StreakCard />
           </div>
 
           <div className="mx-auto mt-8 max-w-2xl">

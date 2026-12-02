@@ -3,8 +3,11 @@ import { castVote, fetchAllDebates } from "../lib/api";
 import type { DebateWithTally } from "../lib/api";
 import { useSession } from "../lib/auth";
 import { computePercentages, formatVotes, getVoterToken } from "../lib/votes";
-import { initials } from "../lib/debates";
+import { DEBATE_WHY, initials } from "../lib/debates";
+import { recordVote } from "../lib/engagement";
 import DebateComments from "./DebateComments";
+import DebateLeaderboard from "./DebateLeaderboard";
+import SharePick from "./SharePick";
 
 export default function DebatePage({
   slug,
@@ -54,6 +57,8 @@ export default function DebatePage({
     setVoteError(null);
     try {
       await castVote(item.debate.id, contenderId, getVoterToken(), user?.id ?? null);
+      // A successful vote feeds the streak and the First Vote badge.
+      recordVote();
       await load();
     } catch (e) {
       setVoteError(e instanceof Error ? e.message : "Your vote did not go through — try again.");
@@ -91,6 +96,9 @@ export default function DebatePage({
   const [a, b] = debate.contenders;
   const pcts = computePercentages(tally, [a.id, b.id]);
   const pctById = new Map(pcts.map((p) => [p.contenderId, p]));
+  const why = DEBATE_WHY[debate.slug];
+  const myPick = myVote ? (myVote === a.id ? a : b) : null;
+  const myPct = myPick ? (pctById.get(myPick.id)?.percent ?? 0) : 0;
 
   const card = (c: typeof a) => {
     const pct = pctById.get(c.id);
@@ -190,6 +198,36 @@ export default function DebatePage({
         {card(b)}
       </div>
 
+      {why && (
+        <section className="mt-10 grid gap-4 sm:grid-cols-2">
+          {(
+            [
+              { name: a.name, paragraphs: why.a },
+              { name: b.name, paragraphs: why.b },
+            ] as const
+          ).map(({ name, paragraphs }) => (
+            <div key={name} className="rounded-2xl border border-line bg-panel p-5">
+              <h2 className="text-lg font-black tracking-tight">
+                Why <span className="text-gold">{name.split(" ").pop()}</span>
+              </h2>
+              {paragraphs.map((paragraph, i) => (
+                <p key={i} className="mt-3 text-sm leading-relaxed text-zinc-300">
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {myPick && (
+        <SharePick
+          pickedName={myPick.name}
+          percent={myPct}
+          debateUrl={window.location.href}
+        />
+      )}
+
       <div className="mt-8 flex flex-col items-center gap-3">
         <button
           type="button"
@@ -204,6 +242,7 @@ export default function DebatePage({
       </div>
 
       <DebateComments key={debate.id} debateId={debate.id} commentsEnabled={votingEnabled} />
+      <DebateLeaderboard debateId={debate.id} />
     </div>
   );
 }

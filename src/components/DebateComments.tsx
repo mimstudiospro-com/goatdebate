@@ -8,14 +8,24 @@ import {
   validateComment,
 } from "../lib/comments";
 import type { Comment } from "../lib/comments";
-import { formatVotes } from "../lib/votes";
+import {
+  MANAGE_SUBSCRIPTION_URL,
+  PLANS,
+  fetchMySubscription,
+  isActiveSubscription,
+  subscribeUrl,
+} from "../lib/subscriptions";
+import type { Subscription } from "../lib/subscriptions";
+import { earnedLocalBadges, localFanStats, recordComment } from "../lib/engagement";
+import { formatVotes, getVoterToken } from "../lib/votes";
 
 /**
  * The thread under a debate. Anyone can read it — but posting takes a
- * sign-in, and so does liking. Voting stays open to everyone, signed
- * in or not. A signed-in fan's comments carry their display name and
- * feed their GOAT of Criteria points (2 per comment, plus 1 per like
- * the comment gets).
+ * sign-in AND a $1/month subscription, and so does liking need a
+ * sign-in. Voting stays open to everyone, signed in or not. A signed-in
+ * fan's comments carry their display name and feed their GOAT of
+ * Criteria points (2 per comment, plus 1 per like the comment gets).
+ * Liking stays free for signed-in fans.
  */
 export default function DebateComments({
   debateId,
@@ -35,6 +45,10 @@ export default function DebateComments({
   const [likingId, setLikingId] = useState<string | null>(null);
 
   const { user } = useSession();
+  const myToken = getVoterToken();
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [subLoading, setSubLoading] = useState(true);
+  const [myBadges] = useState(() => earnedLocalBadges(localFanStats()));
 
   const load = useCallback(async () => {
     try {
@@ -62,6 +76,30 @@ export default function DebateComments({
     if (user && !name) setName(getDisplayName(user));
   }, [user, name]);
 
+  // Commenting needs a subscription: check the fan's status so the
+  // form can be swapped for the join card. Signed-out fans skip this
+  // (fetchMySubscription returns null) and get the sign-in card.
+  useEffect(() => {
+    let cancelled = false;
+    // Reset while the new status loads, so a subscriber signing in
+    // never flashes the join card. (Same setState-in-effect pattern
+    // the rest of the codebase uses; oxlint warns, it does not fail.)
+    setSubLoading(true);
+    void fetchMySubscription()
+      .then((sub) => {
+        if (!cancelled) setSubscription(sub);
+      })
+      .catch(() => {
+        if (!cancelled) setSubscription(null);
+      })
+      .finally(() => {
+        if (!cancelled) setSubLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   async function submit() {
     if (!commentsEnabled || posting || !user) return;
     const validation = validateComment(body, name);
@@ -73,7 +111,10 @@ export default function DebateComments({
     setPostError(null);
     setPosted(false);
     try {
-      await postComment(debateId, validation.authorName, validation.body, user.id);
+      const wasFirst = comments.length === 0;
+      await postComment(debateId, validation.authorName, validation.body, myToken, user.id);
+      // A successful comment feeds the First Comment / Debate Starter badges.
+      recordComment(wasFirst);
       setBody("");
       setPosted(true);
       await load();
@@ -111,7 +152,7 @@ export default function DebateComments({
           </span>
         </h2>
         <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
-          Sign in to comment · Be decent
+          Commenting is $1/month · Be decent
         </span>
       </div>
 
@@ -137,6 +178,16 @@ export default function DebateComments({
                       You
                     </span>
                   )}
+                  {c.is_mine &&
+                    myBadges.map((badge) => (
+                      <span
+                        key={badge.id}
+                        title={badge.name}
+                        className="ml-1 rounded-full border border-gold/40 bg-panel-2 px-2 py-0.5 text-[10px] font-bold text-gold"
+                      >
+                        {badge.mark} {badge.name}
+                      </span>
+                    ))}
                 </span>
                 <span className="shrink-0 text-xs text-zinc-500">{formatCommentDate(c.created_at)}</span>
               </div>
@@ -165,7 +216,73 @@ export default function DebateComments({
         </ul>
       )}
 
-      {user ? (
+      {!user ? (
+        <div className="mt-8 rounded-2xl border border-line bg-panel p-4 text-center sm:p-5">
+          <p className="text-sm font-bold text-zinc-100">Sign in to join the argument</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-zinc-400">
+            Commenting takes a $1/month subscription — it also puts you in
+            the running for the GOAT of Criteria. Voting stays open to
+            everyone, free account or not.
+          </p>
+          <a
+            href="#/signin"
+            className="mt-4 inline-block rounded-full bg-gold px-6 py-2.5 text-sm font-black uppercase tracking-wide text-black transition-colors hover:bg-gold-deep"
+          >
+            Sign in — it&apos;s free
+          </a>
+        </div>
+      ) : subLoading ? (
+        <p className="mt-8 py-4 text-center text-sm text-zinc-400">
+          Checking your subscription…
+        </p>
+      ) : !isActiveSubscription(subscription) ? (
+        <div className="mt-8 rounded-2xl border border-gold/40 bg-panel p-4 text-center sm:p-5">
+          {subscription?.status === "past_due" ? (
+            <>
+              <p className="text-sm font-bold text-zinc-100">
+                Your subscription is past due
+              </p>
+              <p className="mx-auto mt-1 max-w-sm text-sm text-zinc-400">
+                Commenting pauses until the payment succeeds — your votes are
+                untouched. Update payment in the portal to jump back in.
+              </p>
+              {MANAGE_SUBSCRIPTION_URL && (
+                <a
+                  href={MANAGE_SUBSCRIPTION_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 inline-block rounded-full bg-gold px-6 py-2.5 text-sm font-black uppercase tracking-wide text-black transition-colors hover:bg-gold-deep"
+                >
+                  Manage subscription
+                </a>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-bold text-zinc-100">
+                Join for $1/month to join the debate
+              </p>
+              <p className="mx-auto mt-1 max-w-sm text-sm text-zinc-400">
+                Commenting takes a subscription — voting stays free, and your
+                votes are untouched either way.
+              </p>
+              <div className="mx-auto mt-4 flex max-w-sm flex-col gap-2 sm:flex-row">
+                {PLANS.map((plan) => (
+                  <a
+                    key={plan.id}
+                    href={subscribeUrl(plan, user.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 rounded-full bg-gold px-6 py-2.5 text-center text-sm font-black uppercase tracking-wide text-black transition-colors hover:bg-gold-deep"
+                  >
+                    Join — {plan.price} {plan.interval}
+                  </a>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
         <form
           className="mt-8 rounded-2xl border border-line bg-panel p-4 sm:p-5"
           onSubmit={(e) => {
@@ -226,20 +343,6 @@ export default function DebateComments({
             </p>
           )}
         </form>
-      ) : (
-        <div className="mt-8 rounded-2xl border border-line bg-panel p-4 text-center sm:p-5">
-          <p className="text-sm font-bold text-zinc-100">Sign in to join the argument</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-zinc-400">
-            Comments take a free account — it also puts you in the running for the
-            GOAT of Criteria. Voting stays open to everyone.
-          </p>
-          <a
-            href="#/signin"
-            className="mt-4 inline-block rounded-full bg-gold px-6 py-2.5 text-sm font-black uppercase tracking-wide text-black transition-colors hover:bg-gold-deep"
-          >
-            Sign in — it&apos;s free
-          </a>
-        </div>
       )}
     </section>
   );

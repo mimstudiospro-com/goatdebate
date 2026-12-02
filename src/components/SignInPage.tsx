@@ -134,8 +134,8 @@ export default function SignInPage() {
       </h1>
       <p className="mt-3 text-center text-sm text-zinc-400">
         {isSignup
-          ? "A free account lets you comment and enter the GOAT of Criteria contest. Voting stays open to everyone."
-          : "Sign in to comment and join the GOAT of Criteria contest. Everyone else just votes."}
+          ? "A free account lets you vote and enter the GOAT of Criteria contest — commenting takes a $1/month subscription. Voting stays open to everyone."
+          : "Sign in to vote, comment ($1/month), and join the GOAT of Criteria contest. Everyone else just votes."}
       </p>
 
       <button

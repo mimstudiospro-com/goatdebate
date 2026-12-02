@@ -14,6 +14,8 @@ import ArticlePage from "./components/ArticlePage";
 import ArticleEditor from "./components/ArticleEditor";
 import CriteriaPage from "./components/CriteriaPage";
 import { CriteriaHomeSection } from "./components/CriteriaBoard";
+import StreakCard from "./components/StreakCard";
+import VoteOfTheDay from "./components/VoteOfTheDay";
 
 function routeFromHash(): Route {
   return parseHash(window.location.hash);
@@ -161,7 +163,7 @@ export default function App() {
                 The Greatest GOAT Debate Website of All Time
               </p>
               <p className="mx-auto mt-2 max-w-md text-sm text-zinc-500">
-                Ten debates. Zero mercy. One vote per browser — make it count.
+                Twenty-two debates. Zero mercy. One vote per browser — make it count.
               </p>
               {!supabaseConfigured && (
                 <p className="mx-auto mt-5 max-w-md rounded-xl border border-line bg-panel px-4 py-3 text-sm text-zinc-300">
@@ -178,10 +180,14 @@ export default function App() {
               </p>
             ) : (
               <>
-                <div className="grid gap-4 md:grid-cols-2">
+                <VoteOfTheDay items={items} />
+                <div className="mt-10 grid gap-4 md:grid-cols-2">
                   {items.map((item) => (
                     <DebateCard key={item.debate.id} item={item} />
                   ))}
+                </div>
+                <div className="mt-10">
+                  <StreakCard />
                 </div>
                 <CriteriaHomeSection />
               </>
