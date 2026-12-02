@@ -42,9 +42,10 @@ alter function public.cast_vote(uuid, uuid, text, uuid) set search_path = '';
 revoke all on function public.cast_vote(uuid, uuid, text, uuid) from public, anon;
 grant execute on function public.cast_vote(uuid, uuid, text, uuid) to anon, authenticated;
 
--- cast_vote (3-arg, superseded — section 6f dropped it; IF EXISTS so this
--- is a no-op where it is already gone)
-alter function if exists public.cast_vote(uuid, uuid, text) set search_path = '';
+-- cast_vote (3-arg, superseded — section 6f dropped it; nothing to alter.
+-- The IF EXISTS guard was removed: the Lovable SQL editor rejects
+-- "ALTER FUNCTION IF EXISTS ... SET" with a syntax error, and the
+-- 3-arg form is already gone, so there is nothing for this line to do.)
 
 -- get_vote_counts
 alter function public.get_vote_counts() set search_path = '';
