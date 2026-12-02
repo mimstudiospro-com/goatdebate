@@ -68,7 +68,63 @@ describe("supabase/schema.sql", () => {
     expect(sql).toMatch(/on conflict \(debate_id, voter_token\)/i);
   });
 
-  it("seeds all 10 debates idempotently", () => {
+  it("seeds all 22 debates idempotently", () => {
+    for (const slug of [
+      "messi-vs-ronaldo",
+      "jordan-vs-lebron",
+      "brady-vs-montana",
+      "ali-vs-tyson",
+      "federer-vs-nadal",
+      "serena-vs-graf",
+      "hamilton-vs-schumacher",
+      "woods-vs-nicklaus",
+      "pele-vs-maradona",
+      "beyonce-vs-taylor-swift",
+      "phelps-vs-bolt",
+      "gretzky-vs-orr",
+      "ruth-vs-aaron",
+      "biles-vs-comaneci",
+      "djokovic-vs-nadal",
+      "jackson-vs-prince",
+      "mayweather-vs-pacquiao",
+      "verstappen-vs-senna",
+      "curry-vs-magic",
+      "kobe-vs-lebron",
+      "wilt-vs-russell",
+      "taurasi-vs-bird",
+    ]) {
+      expect(sql).toContain(slug);
+    }
+    expect(sql).toMatch(/on conflict \(slug\) do nothing/i);
+    expect(sql).toMatch(/on conflict \(id\) do nothing/i);
+  });
+
+  it("add-debates-11-to-22.sql seeds only the 12 amp-up debates idempotently", () => {
+    const add12 = readFileSync(
+      new URL("../../supabase/add-debates-11-to-22.sql", import.meta.url),
+      "utf8",
+    );
+    for (const slug of [
+      "phelps-vs-bolt",
+      "gretzky-vs-orr",
+      "ruth-vs-aaron",
+      "biles-vs-comaneci",
+      "djokovic-vs-nadal",
+      "jackson-vs-prince",
+      "mayweather-vs-pacquiao",
+      "verstappen-vs-senna",
+      "curry-vs-magic",
+      "kobe-vs-lebron",
+      "wilt-vs-russell",
+      "taurasi-vs-bird",
+    ]) {
+      expect(add12).toContain(slug);
+    }
+    expect(add12).toContain("23 Olympic golds");
+    expect(add12).toContain("50-0, never beaten");
+    expect(add12).toMatch(/on conflict \(slug\) do nothing/i);
+    expect(add12).toMatch(/on conflict \(id\) do nothing/i);
+    // No launch debate slug may appear in the standalone file.
     for (const slug of [
       "messi-vs-ronaldo",
       "jordan-vs-lebron",
@@ -81,10 +137,8 @@ describe("supabase/schema.sql", () => {
       "pele-vs-maradona",
       "beyonce-vs-taylor-swift",
     ]) {
-      expect(sql).toContain(slug);
+      expect(add12).not.toContain(slug);
     }
-    expect(sql).toMatch(/on conflict \(slug\) do nothing/i);
-    expect(sql).toMatch(/on conflict \(id\) do nothing/i);
   });
 
   it("add-debate-10.sql seeds only the 10th debate idempotently", () => {
@@ -364,5 +418,117 @@ describe("supabase/add-subscription-webhook.sql — webhook lookup column", () =
     );
     expect(sectionOf(schemaSql)).toBe(sectionOf(webhook));
     expect(sectionOf(migrate)).toBe(sectionOf(webhook));
+  });
+});
+
+describe("supabase/add-amp-up.sql — amp-up (section 8)", () => {
+  const ampUp = readFileSync(
+    new URL("../../supabase/add-amp-up.sql", import.meta.url),
+    "utf8",
+  );
+
+  it("defines the contest multiplier with the 2027 double-points months", () => {
+    expect(ampUp).toMatch(
+      /create or replace function public\.goat_contest_multiplier\(_month text, _sport text\)/i,
+    );
+    expect(ampUp).toMatch(/when _month in \('2027-02', '2027-09'\) and _sport = 'American Football' then 2/i);
+    expect(ampUp).toMatch(/when _month = '2027-04' and _sport = 'Tennis' then 2/i);
+    expect(ampUp).toMatch(/when _month = '2027-05' and _sport = 'Formula 1' then 2/i);
+    expect(ampUp).toMatch(/when _month = '2027-07' and _sport = 'Olympics' then 2/i);
+    expect(ampUp).toMatch(/when _month = '2027-08' and _sport = 'Baseball' then 2/i);
+    expect(ampUp).toMatch(/when _month = '2027-11' and _sport = 'Boxing' then 2/i);
+    // The multiplier is an internal helper: defined, but no execute grant.
+    expect(ampUp).toMatch(/revoke all on function public\.goat_contest_multiplier\(text, text\) from public, anon/i);
+    expect(ampUp).not.toMatch(/grant execute on function public\.goat_contest_multiplier/i);
+    // No email address and no live voter_token may ever appear in it.
+    expect(ampUp).not.toMatch(/@/);
+  });
+
+  it("scores months with multipliers and redefines goat_month_scores over an as-of scorer", () => {
+    expect(ampUp).toMatch(
+      /create or replace function public\.goat_month_scores_as_of\(_month text, _as_of timestamptz\)/i,
+    );
+    expect(ampUp).toMatch(/sum\(public\.goat_contest_multiplier\(_month, v\.sport\)\)/i);
+    expect(ampUp).toMatch(/sum\(2 \* public\.goat_contest_multiplier\(_month, coalesce\(d\.sport, ''\)\)\)/i);
+    expect(ampUp).toMatch(/create or replace function public\.goat_month_scores\(_month text\)/i);
+    expect(ampUp).toMatch(/select \* from public\.goat_month_scores_as_of\(/i);
+  });
+
+  it("defines the all-time, per-debate and my-rank boards as SECURITY DEFINER with pinned search_path", () => {
+    for (const fn of ["get_leaderboard_all_time", "get_debate_leaderboard", "get_my_rank"]) {
+      expect(ampUp).toMatch(new RegExp(`create or replace function public\\.${fn}`, "i"));
+      expect(ampUp).toMatch(new RegExp(`grant execute on function public\\.${fn}`, "i"));
+    }
+    expect(ampUp).toMatch(/create or replace function public\.get_debate_leaderboard\(_debate uuid\)/i);
+    expect(ampUp).toMatch(/create or replace function public\.get_my_rank\(_month text\)/i);
+    // My rank compares against the end of yesterday (UTC).
+    expect(ampUp).toMatch(/date_trunc\('day', now\(\) at time zone 'UTC'\)/i);
+    expect(ampUp).toMatch(/security definer/i);
+    expect(ampUp).toMatch(/set search_path = ''/i);
+  });
+
+  it("gates comments on an active subscription", () => {
+    expect(ampUp).toMatch(/drop policy if exists "comments_auth_insert" on public\.comments/i);
+    expect(ampUp).toMatch(/create policy "comments_auth_insert" on public\.comments/i);
+    expect(ampUp).toMatch(
+      /with check \(auth\.uid\(\) = user_id and public\.goat_is_subscriber\(auth\.uid\(\)\)\)/i,
+    );
+  });
+
+  it("is mirrored in schema.sql and migrate-to-main-project.sql (section 8 verbatim)", () => {
+    const stripComments = (text: string): string =>
+      text
+        .split("\n")
+        .filter((line) => !line.trim().startsWith("--"))
+        .join("\n")
+        .trim();
+    const sectionOf = (text: string): string => {
+      const start = text.indexOf("-- 8a. Monthly contest multiplier");
+      const endMarker =
+        "with check (auth.uid() = user_id and public.goat_is_subscriber(auth.uid()));";
+      const end = text.indexOf(endMarker);
+      expect(start).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(start);
+      return stripComments(text.slice(start, end + endMarker.length));
+    };
+    const schemaSql = readFileSync(new URL("../../supabase/schema.sql", import.meta.url), "utf8");
+    const migrate = readFileSync(
+      new URL("../../supabase/migrate-to-main-project.sql", import.meta.url),
+      "utf8",
+    );
+    expect(sectionOf(schemaSql)).toBe(sectionOf(ampUp));
+    expect(sectionOf(migrate)).toBe(sectionOf(ampUp));
+  });
+});
+
+describe("supabase/add-articles-amp-up.sql — the four launch articles", () => {
+  const articles = readFileSync(
+    new URL("../../supabase/add-articles-amp-up.sql", import.meta.url),
+    "utf8",
+  );
+
+  it("seeds the four brief articles as published GOAT rows, idempotently", () => {
+    for (const slug of [
+      "messi-vs-ronaldo-the-debate-that-will-never-die",
+      "jordan-vs-lebron-rings-vs-longevity",
+      "brady-vs-montana-who-owns-the-quarterback-crown",
+      "ali-vs-tyson-the-dream-fight-that-never-happened",
+    ]) {
+      expect(articles).toContain(slug);
+    }
+    expect(articles).toContain("Messi vs Ronaldo: The Debate That Will Never Die");
+    expect(articles).toContain("Jordan vs LeBron: Rings vs Longevity");
+    expect(articles).toContain("Brady vs Montana: Who Owns the Quarterback Crown?");
+    expect(articles).toContain("Ali vs Tyson: The Dream Fight That Never Happened");
+    expect(articles).toMatch(/insert into public\.articles \(kind, slug, title, excerpt, body_markdown, status, published_at, site\)/i);
+    expect(articles).toMatch(/on conflict \(slug\) do nothing/i);
+    // Bodies are the brief's full texts, verbatim.
+    expect(articles).toContain("The debate survives because the evidence keeps growing on both sides.");
+    expect(articles).toContain("Jordan was the best for a decade. LeBron has been great for a generation.");
+    expect(articles).toContain("Montana was perfect when it mattered most. Brady mattered most more often than anyone.");
+    expect(articles).toContain("Who wins the fight that never happened?");
+    // No other site slice, and no email address.
+    expect(articles).not.toMatch(/'main'|"main"/);
+    expect(articles).not.toMatch(/@/);
   });
 });

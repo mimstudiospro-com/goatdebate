@@ -38,7 +38,7 @@
 --   debates     — one row per GOAT debate (slug, title, sport)
 --   contenders  — exactly two per debate (name, tagline, sort_order)
 --   votes       — one row per browser per debate; unique (debate_id, voter_token)
---   comments    — one row per comment (sign-in required; authorship is the fan's user_id)
+--   comments    — one row per comment (no sign-in; voter_token identifies the browser)
 --
 -- Voting goes through ONE SECURITY DEFINER RPC, cast_vote, which upserts
 -- by (debate_id, voter_token) so a browser can change its vote. Every
@@ -50,8 +50,8 @@
 -- votes has NO direct access at all (no policies, no grants): tallies
 -- come from get_vote_counts, a browser's own votes from get_my_votes,
 -- writes go through cast_vote only. comments are readable on the display
--- columns only; the list is served by the get_comments RPC, which
--- returns an is_mine flag from the signed-in user id.
+-- columns only (voter_token is excluded); the list is served by the
+-- get_comments RPC, which returns an is_mine flag instead of the token.
 -- Article writes require the admin role — see section 5.
 --
 -- This file's content is identical to supabase/schema.sql in this repo:
@@ -122,15 +122,15 @@ grant select on public.contenders to anon, authenticated;
 -- No grant on public.votes: RPC-only (see above).
 
 -- 2c. Comments table -------------------------------------------------------
--- Comments need a sign-in (section 6): authorship is the signed-in fan's
--- user_id. There is no voter_token column on comments at all — the
--- scanner finding is gone because no token-named column exists on this
--- table. No comments are seeded. Moderation is client-side only in v1
+-- Comments need a sign-in (section 6): voter_token still identifies the
+-- browser (same token as votes), but authorship is the signed-in fan's
+-- user_id. No comments are seeded. Moderation is client-side only in v1
 -- (profanity/abuse filter in src/lib/comments.ts); the DB enforces the
 -- shape: non-empty body, max 500 chars, author name max 40 chars.
 create table if not exists public.comments (
   id uuid primary key default gen_random_uuid(),
   debate_id uuid not null references public.debates (id) on delete cascade,
+  voter_token text not null,
   author_name text not null,
   body text not null,
   created_at timestamptz not null default now(),
@@ -151,10 +151,12 @@ create policy "comments_public_read" on public.comments
 -- insert policy (auth.uid() = user_id). The DROP there removes this
 -- policy on databases where it was created by an earlier version.
 
--- The SELECT grant covers only the display columns. The list is served
--- by get_comments (section 6g), which returns an is_mine flag computed
--- server-side from the signed-in user id. Inserts are authenticated-only
--- (section 6): the row carries the caller's own user id.
+-- The SELECT grant covers only the display columns: voter_token is
+-- deliberately excluded, so no visitor can read another browser's
+-- token. The list is served by get_comments (section 3b), which returns
+-- an is_mine flag computed server-side. Inserts are authenticated-only
+-- (section 6): a browser posts its OWN token plus its own user id,
+-- which is not a leak.
 -- Lovable Cloud grants SELECT to anon/authenticated on new tables by
 -- default, so revoke the table-level grant first (verified Nov 26:
 -- without this, voter_token stayed readable in the main project).
@@ -194,12 +196,11 @@ $$;
 revoke all on function public.cast_vote(uuid, uuid, text) from public, anon;
 grant execute on function public.cast_vote(uuid, uuid, text) to anon, authenticated;
 
--- 3b. Read RPCs — the only read paths for votes ------------------------------
+-- 3b. Read RPCs — the only read paths for votes and comments ---------------
 -- These replace the old client-side table reads, which downloaded every
 -- voter_token. No response from any of these contains another browser's
--- token: tallies are bare counts, and get_my_votes returns only rows for
--- the token the caller sends. get_comments lives in section 6g now:
--- is_mine comes from the signed-in user id, not a token.
+-- token: tallies are bare counts, get_my_votes returns only rows for the
+-- token the caller sends, and get_comments returns an is_mine flag.
 create or replace function public.get_vote_counts()
 returns table (debate_id uuid, contender_id uuid, votes bigint)
 language sql
@@ -231,6 +232,34 @@ $$;
 revoke all on function public.get_my_votes(text) from public, anon;
 grant execute on function public.get_my_votes(text) to anon, authenticated;
 
+create or replace function public.get_comments(_debate uuid, _voter text)
+returns table (
+  id uuid,
+  debate_id uuid,
+  author_name text,
+  body text,
+  created_at timestamptz,
+  is_mine boolean
+)
+language sql
+security definer
+set search_path = ''
+as $$
+  select
+    public.comments.id,
+    public.comments.debate_id,
+    public.comments.author_name,
+    public.comments.body,
+    public.comments.created_at,
+    (public.comments.voter_token = _voter) as is_mine
+  from public.comments
+  where public.comments.debate_id = _debate
+  order by public.comments.created_at desc;
+$$;
+
+revoke all on function public.get_comments(uuid, text) from public, anon;
+grant execute on function public.get_comments(uuid, text) to anon, authenticated;
+
 -- 4. Seed debates (idempotent) ---------------------------------------------
 -- Fixed UUIDs match src/lib/debates.ts exactly, so the app's offline
 -- fallback and the database agree. Taglines use only established
@@ -245,7 +274,19 @@ insert into public.debates (id, slug, title, sport) values
   ('77777777-7777-4777-8777-777777777777', 'hamilton-vs-schumacher', 'Hamilton vs Schumacher', 'Formula 1'),
   ('88888888-8888-4888-8888-888888888888', 'woods-vs-nicklaus', 'Woods vs Nicklaus', 'Golf'),
   ('99999999-9999-4999-8999-999999999999', 'pele-vs-maradona', 'Pelé vs Maradona', 'Football'),
-  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'beyonce-vs-taylor-swift', 'Beyoncé vs Taylor Swift', 'Pop Music')
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'beyonce-vs-taylor-swift', 'Beyoncé vs Taylor Swift', 'Pop Music'),
+('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'phelps-vs-bolt', 'Phelps vs Bolt', 'Olympics'),
+  ('b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b1', 'gretzky-vs-orr', 'Gretzky vs Orr', 'Hockey'),
+  ('b3b3b3b3-b3b3-4b3b-8b3b-b3b3b3b3b3b1', 'ruth-vs-aaron', 'Ruth vs Aaron', 'Baseball'),
+  ('c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1', 'biles-vs-comaneci', 'Biles vs Comaneci', 'Gymnastics'),
+  ('c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c1', 'djokovic-vs-nadal', 'Djokovic vs Nadal', 'Tennis'),
+  ('c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c1', 'jackson-vs-prince', 'Jackson vs Prince', 'Pop Music'),
+  ('d1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1', 'mayweather-vs-pacquiao', 'Mayweather vs Pacquiao', 'Boxing'),
+  ('d2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d1', 'verstappen-vs-senna', 'Verstappen vs Senna', 'Formula 1'),
+  ('d3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d1', 'curry-vs-magic', 'Curry vs Magic', 'Basketball'),
+  ('e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1', 'kobe-vs-lebron', 'Kobe vs LeBron', 'Basketball'),
+  ('e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e1', 'wilt-vs-russell', 'Wilt vs Russell', 'Basketball'),
+  ('e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e1', 'taurasi-vs-bird', 'Taurasi vs Bird', 'Women''s Basketball')
 on conflict (slug) do nothing;
 
 insert into public.contenders (id, debate_id, name, tagline, sort_order) values
@@ -268,7 +309,31 @@ insert into public.contenders (id, debate_id, name, tagline, sort_order) values
   ('99999999-9999-4999-8999-99999999999a', '99999999-9999-4999-8999-999999999999', 'Pelé', '3× World Cup winner', 1),
   ('99999999-9999-4999-8999-99999999999b', '99999999-9999-4999-8999-999999999999', 'Diego Maradona', '1986 World Cup winner', 2),
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Beyoncé', '35× Grammy winner', 1),
-  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaac', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Taylor Swift', '14× Grammy winner', 2)
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaac', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Taylor Swift', '14× Grammy winner', 2),
+('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b2', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Michael Phelps', '23 Olympic golds', 1),
+  ('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b3', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Usain Bolt', '8 Olympic golds', 2),
+  ('b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2', 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b1', 'Wayne Gretzky', '894 goals', 1),
+  ('b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b3', 'b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b1', 'Bobby Orr', 'The defenceman who changed hockey', 2),
+  ('b3b3b3b3-b3b3-4b3b-8b3b-b3b3b3b3b3b2', 'b3b3b3b3-b3b3-4b3b-8b3b-b3b3b3b3b3b1', 'Babe Ruth', '714 home runs', 1),
+  ('b3b3b3b3-b3b3-4b3b-8b3b-b3b3b3b3b3b3', 'b3b3b3b3-b3b3-4b3b-8b3b-b3b3b3b3b3b1', 'Hank Aaron', '755 home runs', 2),
+  ('c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c2', 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1', 'Simone Biles', '23 world golds', 1),
+  ('c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c3', 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1', 'Nadia Comaneci', 'The first perfect 10', 2),
+  ('c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2', 'c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c1', 'Novak Djokovic', '24 Grand Slams', 1),
+  ('c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c3', 'c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c1', 'Rafael Nadal', '14 French Opens', 2),
+  ('c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c2', 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c1', 'Michael Jackson', 'King of Pop', 1),
+  ('c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3', 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c1', 'Prince', 'Purple Rain', 2),
+  ('d1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d2', 'd1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1', 'Floyd Mayweather', '50-0, never beaten', 1),
+  ('d1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d3', 'd1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1', 'Manny Pacquiao', 'Champion in eight divisions', 2),
+  ('d2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2', 'd2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d1', 'Max Verstappen', 'Four straight world titles', 1),
+  ('d2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d3', 'd2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d1', 'Ayrton Senna', 'Master of the rain', 2),
+  ('d3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d2', 'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d1', 'Stephen Curry', '4 rings, changed the game', 1),
+  ('d3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3', 'd3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d1', 'Magic Johnson', '5 rings, Showtime', 2),
+  ('e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e2', 'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1', 'Kobe Bryant', '5 rings, Mamba Mentality', 1),
+  ('e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e3', 'e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1', 'LeBron James', 'All-time scoring leader, 4 rings', 2),
+  ('e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2', 'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e1', 'Wilt Chamberlain', '100 points in one game', 1),
+  ('e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e3', 'e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e1', 'Bill Russell', '11 rings in 13 seasons', 2),
+  ('e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e2', 'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e1', 'Diana Taurasi', 'All-time leading scorer', 1),
+  ('e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e3', 'e3e3e3e3-e3e3-4e3e-8e3e-e3e3e3e3e3e1', 'Sue Bird', '4 titles, 5 Olympic golds', 2)
 on conflict (id) do nothing;
 
 -- 5. Articles live in the SHARED main-project table (site = 'goat') --------
@@ -737,8 +802,8 @@ create index if not exists subscriptions_stripe_subscription_id_idx
   on public.subscriptions (stripe_subscription_id);
 
 -- Verification (run one at a time in the SQL editor):
--- select count(*) from public.debates;        -- expect 10
--- select count(*) from public.contenders;     -- expect 20
+-- select count(*) from public.debates;        -- expect 22
+-- select count(*) from public.contenders;     -- expect 44
 -- select count(*) from public.votes;          -- expect 0 until the live vote is copied at cutover
 -- select count(*) from public.comments;       -- expect 0
 -- select pg_get_constraintdef(oid) from pg_catalog.pg_constraint
@@ -751,7 +816,366 @@ create index if not exists subscriptions_stripe_subscription_id_idx
 --   where proname in ('cast_vote', 'get_vote_counts', 'get_my_votes', 'get_comments');
 --   -- expect all four prosecdef true, proconfig ["search_path=\"\""]
 -- select has_table_privilege('anon', 'public.votes', 'SELECT');                    -- expect false
--- select column_name from information_schema.columns where table_schema = 'public' and table_name = 'comments' and column_name = 'voter_token'; -- expect 0 rows: no token column on comments
+-- select has_column_privilege('anon', 'public.comments', 'voter_token', 'SELECT'); -- expect false
 -- select has_column_privilege('anon', 'public.comments', 'body', 'SELECT');        -- expect true
 -- Signed in as the admin: select public.has_role(auth.uid(), 'admin');             -- expect true
 -- select to_regclass('public.admins');  -- expect null: no admins table in the main project
+
+-- ================= 8. Amp-up: contests, boards, rank, gated comments =================
+-- Mirrored verbatim in supabase/add-amp-up.sql (the file to run) — the
+-- repo test asserts the two files' section-8 bodies are identical.
+
+-- 8a. Monthly contest multiplier ------------------------------------------
+-- The month's featured sport scores double; everything else scores 1.
+-- Mirrors contestMultiplierForSport in src/lib/contests.ts — keep the
+-- two in sync. IMMUTABLE: a pure lookup, no database reads.
+create or replace function public.goat_contest_multiplier(_month text, _sport text)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when _month in ('2027-02', '2027-09') and _sport = 'American Football' then 2
+    when _month = '2027-04' and _sport = 'Tennis' then 2
+    when _month = '2027-05' and _sport = 'Formula 1' then 2
+    when _month = '2027-07' and _sport = 'Olympics' then 2
+    when _month = '2027-08' and _sport = 'Baseball' then 2
+    when _month = '2027-11' and _sport = 'Boxing' then 2
+    else 1
+  end;
+$$;
+
+-- No execute grant: only the SECURITY DEFINER scoring functions call
+-- this, as the owner. Browsers never call it directly.
+revoke all on function public.goat_contest_multiplier(text, text) from public, anon;
+
+-- 8b. Monthly scoring with multipliers (replaces 6j) ----------------------
+-- Same rulebook as 6j, plus the month's twist: points earned on a
+-- debate of the featured sport count double. The as-of variant scores
+-- only events before the cutoff, so get_my_rank can show where a fan
+-- stood at the end of yesterday. Mirrors computeStandings in
+-- src/lib/criteria.ts — keep the two in sync.
+create or replace function public.goat_month_scores_as_of(_month text, _as_of timestamptz)
+returns table (
+  user_id uuid,
+  points bigint,
+  votes bigint,
+  comments bigint,
+  likes_received bigint,
+  first_scored_at timestamptz
+)
+language sql
+security definer
+set search_path = ''
+as $$
+  with bounds as (
+    select ((_month || '-01')::timestamp at time zone 'UTC') as start_day,
+           least(((_month || '-01')::date + interval '1 month')::timestamp at time zone 'UTC', _as_of) as end_day
+  ),
+  vote_points as (
+    select v.user_id, count(*)::bigint as debates,
+           sum(public.goat_contest_multiplier(_month, v.sport))::bigint as pts,
+           min(v.first_at) as first_at
+    from (
+      select v2.user_id, coalesce(d.sport, '') as sport, min(v2.created_at) as first_at
+      from public.votes v2
+      left join public.debates d on d.id = v2.debate_id, bounds b
+      where v2.user_id is not null
+        and v2.created_at >= b.start_day
+        and v2.created_at < b.end_day
+      group by v2.user_id, v2.debate_id, d.sport
+    ) v
+    group by v.user_id
+  ),
+  comment_points as (
+    select c.user_id, count(*)::bigint as n,
+           sum(2 * public.goat_contest_multiplier(_month, coalesce(d.sport, '')))::bigint as pts,
+           min(c.created_at) as first_at
+    from public.comments c
+    left join public.debates d on d.id = c.debate_id, bounds b
+    where c.user_id is not null
+      and c.created_at >= b.start_day
+      and c.created_at < b.end_day
+    group by c.user_id
+  ),
+  like_points as (
+    select c.user_id, count(*)::bigint as n,
+           sum(public.goat_contest_multiplier(_month, coalesce(d.sport, '')))::bigint as pts,
+           min(l.created_at) as first_at
+    from public.comment_likes l
+    join public.comments c on c.id = l.comment_id
+    left join public.debates d on d.id = c.debate_id, bounds b
+    where c.user_id is not null
+      and l.created_at >= b.start_day
+      and l.created_at < b.end_day
+    group by c.user_id
+  ),
+  scored as (
+    select u.user_id,
+           coalesce(vp.debates, 0) as debates,
+           coalesce(cp.n, 0) as comments,
+           coalesce(lp.n, 0) as likes_received,
+           (coalesce(vp.pts, 0)
+             + coalesce(cp.pts, 0)
+             + coalesce(lp.pts, 0)) as points,
+           least(
+             coalesce(vp.first_at, 'infinity'::timestamptz),
+             coalesce(cp.first_at, 'infinity'::timestamptz),
+             coalesce(lp.first_at, 'infinity'::timestamptz)
+           ) as first_at
+    from (
+      select user_id from vote_points
+      union select user_id from comment_points
+      union select user_id from like_points
+    ) u
+    left join vote_points vp on vp.user_id = u.user_id
+    left join comment_points cp on cp.user_id = u.user_id
+    left join like_points lp on lp.user_id = u.user_id
+  )
+  select s.user_id, s.points, s.debates, s.comments, s.likes_received, s.first_at
+  from scored s;
+$$;
+
+-- No execute grant: only the SECURITY DEFINER board functions call this,
+-- as the owner. Browsers never call it directly.
+revoke all on function public.goat_month_scores_as_of(text, timestamptz) from public, anon;
+
+-- goat_month_scores is now a thin wrapper over the as-of scorer, so
+-- the monthly board and past winners automatically get the multipliers.
+-- This CREATE OR REPLACE supersedes the 6j definition; the grants on
+-- it are unchanged (no execute grant — board functions only).
+create or replace function public.goat_month_scores(_month text)
+returns table (
+  user_id uuid,
+  points bigint,
+  votes bigint,
+  comments bigint,
+  likes_received bigint,
+  first_scored_at timestamptz
+)
+language sql
+security definer
+set search_path = ''
+as $$
+  select * from public.goat_month_scores_as_of(
+    _month,
+    (((_month || '-01')::date + interval '1 month')::timestamp at time zone 'UTC')
+  );
+$$;
+
+revoke all on function public.goat_month_scores(text) from public, anon;
+
+-- 8c. The all-time board — subscribers only -------------------------------
+create or replace function public.get_leaderboard_all_time()
+returns table (
+  user_id uuid,
+  display_name text,
+  points bigint,
+  votes bigint,
+  comments bigint,
+  likes_received bigint,
+  first_scored_at timestamptz
+)
+language sql
+security definer
+set search_path = ''
+as $$
+  with vote_points as (
+    select v.user_id, count(*)::bigint as debates,
+           sum(public.goat_contest_multiplier(to_char(v.first_at, 'YYYY-MM'), v.sport))::bigint as pts,
+           min(v.first_at) as first_at
+    from (
+      select v2.user_id, coalesce(d.sport, '') as sport, min(v2.created_at) as first_at
+      from public.votes v2
+      left join public.debates d on d.id = v2.debate_id
+      where v2.user_id is not null
+      group by v2.user_id, v2.debate_id, d.sport
+    ) v
+    group by v.user_id
+  ),
+  comment_points as (
+    select c.user_id, count(*)::bigint as n,
+           sum(2 * public.goat_contest_multiplier(to_char(c.created_at, 'YYYY-MM'), coalesce(d.sport, '')))::bigint as pts,
+           min(c.created_at) as first_at
+    from public.comments c
+    left join public.debates d on d.id = c.debate_id
+    where c.user_id is not null
+    group by c.user_id
+  ),
+  like_points as (
+    select c.user_id, count(*)::bigint as n,
+           sum(public.goat_contest_multiplier(to_char(l.created_at, 'YYYY-MM'), coalesce(d.sport, '')))::bigint as pts,
+           min(l.created_at) as first_at
+    from public.comment_likes l
+    join public.comments c on c.id = l.comment_id
+    left join public.debates d on d.id = c.debate_id
+    where c.user_id is not null
+    group by c.user_id
+  ),
+  scored as (
+    select u.user_id,
+           coalesce(vp.debates, 0) as debates,
+           coalesce(cp.n, 0) as comments,
+           coalesce(lp.n, 0) as likes_received,
+           (coalesce(vp.pts, 0)
+             + coalesce(cp.pts, 0)
+             + coalesce(lp.pts, 0)) as points,
+           least(
+             coalesce(vp.first_at, 'infinity'::timestamptz),
+             coalesce(cp.first_at, 'infinity'::timestamptz),
+             coalesce(lp.first_at, 'infinity'::timestamptz)
+           ) as first_at
+    from (
+      select user_id from vote_points
+      union select user_id from comment_points
+      union select user_id from like_points
+    ) u
+    left join vote_points vp on vp.user_id = u.user_id
+    left join comment_points cp on cp.user_id = u.user_id
+    left join like_points lp on lp.user_id = u.user_id
+  )
+  select s.user_id,
+         coalesce(p.display_name, 'Fan') as display_name,
+         s.points, s.debates, s.comments, s.likes_received, s.first_at
+  from scored s
+  left join public.goat_profiles p on p.user_id = s.user_id
+  where public.goat_is_subscriber(s.user_id)
+  order by s.points desc, s.first_at asc;
+$$;
+
+revoke all on function public.get_leaderboard_all_time() from public, anon;
+grant execute on function public.get_leaderboard_all_time() to anon, authenticated;
+
+-- 8d. The top fans of one debate — subscribers only -----------------------
+create or replace function public.get_debate_leaderboard(_debate uuid)
+returns table (
+  user_id uuid,
+  display_name text,
+  points bigint,
+  votes bigint,
+  comments bigint,
+  likes_received bigint,
+  first_scored_at timestamptz
+)
+language sql
+security definer
+set search_path = ''
+as $$
+  with vote_points as (
+    select v.user_id, 1::bigint as debates,
+           sum(public.goat_contest_multiplier(to_char(v.first_at, 'YYYY-MM'), v.sport))::bigint as pts,
+           min(v.first_at) as first_at
+    from (
+      select v2.user_id, coalesce(d.sport, '') as sport, min(v2.created_at) as first_at
+      from public.votes v2
+      left join public.debates d on d.id = v2.debate_id
+      where v2.user_id is not null
+        and v2.debate_id = _debate
+      group by v2.user_id, d.sport
+    ) v
+    group by v.user_id
+  ),
+  comment_points as (
+    select c.user_id, count(*)::bigint as n,
+           sum(2 * public.goat_contest_multiplier(to_char(c.created_at, 'YYYY-MM'), coalesce(d.sport, '')))::bigint as pts,
+           min(c.created_at) as first_at
+    from public.comments c
+    left join public.debates d on d.id = c.debate_id
+    where c.user_id is not null
+      and c.debate_id = _debate
+    group by c.user_id
+  ),
+  like_points as (
+    select c.user_id, count(*)::bigint as n,
+           sum(public.goat_contest_multiplier(to_char(l.created_at, 'YYYY-MM'), coalesce(d.sport, '')))::bigint as pts,
+           min(l.created_at) as first_at
+    from public.comment_likes l
+    join public.comments c on c.id = l.comment_id
+    left join public.debates d on d.id = c.debate_id
+    where c.user_id is not null
+      and c.debate_id = _debate
+    group by c.user_id
+  ),
+  scored as (
+    select u.user_id,
+           coalesce(vp.debates, 0) as debates,
+           coalesce(cp.n, 0) as comments,
+           coalesce(lp.n, 0) as likes_received,
+           (coalesce(vp.pts, 0)
+             + coalesce(cp.pts, 0)
+             + coalesce(lp.pts, 0)) as points,
+           least(
+             coalesce(vp.first_at, 'infinity'::timestamptz),
+             coalesce(cp.first_at, 'infinity'::timestamptz),
+             coalesce(lp.first_at, 'infinity'::timestamptz)
+           ) as first_at
+    from (
+      select user_id from vote_points
+      union select user_id from comment_points
+      union select user_id from like_points
+    ) u
+    left join vote_points vp on vp.user_id = u.user_id
+    left join comment_points cp on cp.user_id = u.user_id
+    left join like_points lp on lp.user_id = u.user_id
+  )
+  select s.user_id,
+         coalesce(p.display_name, 'Fan') as display_name,
+         s.points, s.debates, s.comments, s.likes_received, s.first_at
+  from scored s
+  left join public.goat_profiles p on p.user_id = s.user_id
+  where public.goat_is_subscriber(s.user_id)
+  order by s.points desc, s.first_at asc;
+$$;
+
+revoke all on function public.get_debate_leaderboard(uuid) from public, anon;
+grant execute on function public.get_debate_leaderboard(uuid) to anon, authenticated;
+
+-- 8e. The signed-in fan's own rank, now and at the end of yesterday ------
+-- Yesterday means the end of yesterday in UTC: the arrow on the Your
+-- Rank card moves once a day, not with every vote.
+create or replace function public.get_my_rank(_month text)
+returns table (
+  points bigint,
+  rank bigint,
+  points_yesterday bigint,
+  rank_yesterday bigint
+)
+language sql
+security definer
+set search_path = ''
+as $$
+  with now_scores as (
+    select s.user_id, s.points,
+           row_number() over (order by s.points desc, s.first_scored_at asc) as rnk
+    from public.goat_month_scores(_month) s
+    where public.goat_is_subscriber(s.user_id)
+  ),
+  yesterday_scores as (
+    select s.user_id, s.points,
+           row_number() over (order by s.points desc, s.first_scored_at asc) as rnk
+    from public.goat_month_scores_as_of(
+      _month,
+      (date_trunc('day', now() at time zone 'UTC') at time zone 'UTC')
+    ) s
+    where public.goat_is_subscriber(s.user_id)
+  )
+  select coalesce(n.points, 0), n.rnk, coalesce(y.points, 0), y.rnk
+  from (select auth.uid() as user_id) me
+  left join now_scores n on n.user_id = me.user_id
+  left join yesterday_scores y on y.user_id = me.user_id;
+$$;
+
+revoke all on function public.get_my_rank(text) from public, anon;
+grant execute on function public.get_my_rank(text) to authenticated;
+
+-- 8f. Commenting needs an active subscription ------------------------------
+-- Replaces the 6b policy: the row must belong to the caller AND the
+-- caller must be a subscriber (goat_is_subscriber mirrors
+-- isActiveSubscription in src/lib/subscriptions.ts). past_due pauses
+-- commenting until the payment succeeds; canceled turns it off at the
+-- end of the paid period. Voting and liking are untouched.
+drop policy if exists "comments_auth_insert" on public.comments;
+create policy "comments_auth_insert" on public.comments
+  for insert to authenticated
+  with check (auth.uid() = user_id and public.goat_is_subscriber(auth.uid()));
