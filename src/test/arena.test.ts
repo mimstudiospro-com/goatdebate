@@ -91,7 +91,7 @@ describe("comment vote flairs", () => {
 
   it("the flair SQL extends get_comments with a contender id only (no token)", () => {
     expect(flairSql).toMatch(/voted_contender_id uuid/);
-    expect(flairSql).toMatch(/max\(v\.contender_id\) as voted_contender_id/);
+    expect(flairSql).toMatch(/max\(v\.contender_id::text\)::uuid as voted_contender_id/);
     expect(flairSql).toMatch(/left join public\.votes v on v\.user_id = c\.user_id/);
     expect(flairSql).not.toMatch(/voter_token/);
     expect(flairSql).toMatch(/set search_path = ''/);
@@ -99,6 +99,6 @@ describe("comment vote flairs", () => {
     expect(flairSql).toMatch(/grant execute on function public\.get_comments\(uuid\) to anon, authenticated/);
     // The repo's canonical schema carries the same definition.
     expect(schema).toMatch(/voted_contender_id uuid/);
-    expect(schema).toMatch(/max\(v\.contender_id\) as voted_contender_id/);
+    expect(schema).toMatch(/max\(v\.contender_id::text\)::uuid as voted_contender_id/);
   });
 });

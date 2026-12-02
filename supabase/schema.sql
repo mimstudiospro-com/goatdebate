@@ -539,7 +539,7 @@ as $$
     (c.user_id is not null and c.user_id = auth.uid()) as is_mine,
     count(l.user_id)::bigint as like_count,
     coalesce(bool_or(l.user_id = auth.uid()), false) as liked_by_me,
-    max(v.contender_id) as voted_contender_id
+    max(v.contender_id::text)::uuid as voted_contender_id
   from public.comments c
   left join public.comment_likes l on l.comment_id = c.id
   left join public.votes v on v.user_id = c.user_id and v.debate_id = c.debate_id

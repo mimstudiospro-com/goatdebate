@@ -5,8 +5,9 @@
 -- The value is a contender id only: it exposes NO voter token and NO
 -- email. An author who has not voted on this debate gets NULL.
 -- A fan who voted in several browsers could hold more than one vote row
--- for a debate (votes are keyed by browser token); max() picks one
--- deterministically.
+-- for a debate (votes are keyed by browser token); max() on the text
+-- form picks one deterministically (Postgres has no max(uuid), so the
+-- uuid is cast to text for the max and back to uuid).
 --
 -- Run this in the Supabase SQL editor (main project). It is also folded
 -- into supabase/schema.sql and supabase/migrate-to-main-project.sql
@@ -46,7 +47,7 @@ as $$
     (c.user_id is not null and c.user_id = auth.uid()) as is_mine,
     count(l.user_id)::bigint as like_count,
     coalesce(bool_or(l.user_id = auth.uid()), false) as liked_by_me,
-    max(v.contender_id) as voted_contender_id
+    max(v.contender_id::text)::uuid as voted_contender_id
   from public.comments c
   left join public.comment_likes l on l.comment_id = c.id
   left join public.votes v on v.user_id = c.user_id and v.debate_id = c.debate_id
