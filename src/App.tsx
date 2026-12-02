@@ -90,7 +90,12 @@ export default function App() {
     <div className="min-h-screen bg-canvas text-zinc-100">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4">
-          <a href="#/" className="flex items-baseline gap-2">
+          <a href="#/" className="flex items-center gap-2">
+            <img
+              src="/goat-mark.webp"
+              alt="GOAT Debate"
+              className="h-8 w-8"
+            />
             <span className="text-2xl font-black tracking-tight">
               <span className="text-gold">GOAT</span> DEBATE
             </span>
