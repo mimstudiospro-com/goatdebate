@@ -9,7 +9,7 @@ export default function DebateCard({ item }: { item: DebateWithTally }) {
   const leaderName = leader === a.id ? a.name : leader === b.id ? b.name : null;
   const pcts = computePercentages(tally, [a.id, b.id]);
   const category = sportCategory(debate.sport);
-  const leaderColor = leader === a.id ? "#f59e0b" : leader === b.id ? "#06b6d4" : "#f59e0b";
+  const leaderColor = leader === a.id ? "#d946ef" : leader === b.id ? "#22d3ee" : "#d946ef";
 
   return (
     <a
@@ -47,7 +47,7 @@ export default function DebateCard({ item }: { item: DebateWithTally }) {
             </span>
           )}
         </div>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-black/40 font-display text-xs font-bold text-amber-400">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-black/40 font-display text-xs font-bold text-fuchsia-400">
           VS
         </div>
         <div className="min-w-0 text-right">
@@ -64,13 +64,13 @@ export default function DebateCard({ item }: { item: DebateWithTally }) {
       </div>
 
       {/* Live split bar — Contender A gold, Contender B cyan. */}
-      <div className="relative mt-5 flex h-2.5 overflow-hidden rounded-full bg-white/10 shadow-[0_0_12px_rgba(245,158,11,0.15)]">
+      <div className="relative mt-5 flex h-2.5 overflow-hidden rounded-full bg-white/10 shadow-[0_0_12px_rgba(217,70,239,0.15)]">
         <div
-          className="result-bar h-full bg-rival-a shadow-[0_0_10px_rgba(245,158,11,0.55)]"
+          className="result-bar h-full bg-rival-a shadow-[0_0_10px_rgba(217,70,239,0.55)]"
           style={{ width: `${pcts[0].percent}%` }}
         />
         <div
-          className="result-bar h-full bg-rival-b shadow-[0_0_10px_rgba(6,182,212,0.55)]"
+          className="result-bar h-full bg-rival-b shadow-[0_0_10px_rgba(34,211,238,0.55)]"
           style={{ width: `${pcts[1].percent}%` }}
         />
       </div>
@@ -89,11 +89,11 @@ export default function DebateCard({ item }: { item: DebateWithTally }) {
         ) : leaderName ? (
           <span>
             <span className="font-bold text-white">{leaderName}</span> leads ·{" "}
-            <span className="font-bold text-amber-400">Vote now →</span>
+            <span className="font-bold text-fuchsia-400">Vote now →</span>
           </span>
         ) : (
           <span>
-            Dead even · <span className="font-bold text-amber-400">Your vote breaks it →</span>
+            Dead even · <span className="font-bold text-fuchsia-400">Your vote breaks it →</span>
           </span>
         )}
       </div>

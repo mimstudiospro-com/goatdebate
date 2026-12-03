@@ -97,12 +97,12 @@ export default function App() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4">
           <a href="#/" className="flex items-center gap-2">
             <img
-              src="/favicon.svg"
+              src="/goat-mark.svg"
               alt="GOAT Debate"
               className="h-8 w-8"
             />
             <span className="text-2xl font-black tracking-tight">
-              <span className="text-gold">GOAT</span> DEBATE
+              <span className="text-gradient">GOAT</span> DEBATE
             </span>
           </a>
           <nav className="flex items-center gap-4 text-sm font-bold">
@@ -169,7 +169,7 @@ export default function App() {
               {/* Live total-votes counter — computed from the real
                   tally RPCs, never a hardcoded number. */}
               <div className="flex justify-center">
-                <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-1.5 text-sm font-bold text-amber-300">
+                <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/40 bg-fuchsia-400/10 px-4 py-1.5 text-sm font-bold text-fuchsia-300">
                   <span className="live-dot inline-block h-2 w-2 rounded-full bg-red-500" />
                   LIVE ·{" "}
                   <AnimatedNumber
@@ -180,7 +180,7 @@ export default function App() {
                 </span>
               </div>
               <h1 className="mt-5 font-display text-6xl font-semibold leading-[0.95] tracking-wide sm:text-8xl">
-                WHO IS THE <span className="text-gold">GOAT?</span>
+                WHO IS THE <span className="text-gradient">GOAT?</span>
               </h1>
               <p className="mx-auto mt-4 max-w-md text-lg text-zinc-400">
                 The Greatest GOAT Debate Website of All Time
@@ -224,7 +224,7 @@ export default function App() {
                         aria-pressed={active}
                         className={`rounded-full border px-4 py-2 text-sm font-bold transition-all ${
                           active
-                            ? "border-amber-400 bg-amber-400 text-black shadow-[0_0_16px_rgba(245,158,11,0.4)]"
+                            ? "border-transparent bg-gradient-to-r from-fuchsia-500 to-orange-400 text-black shadow-[0_0_16px_rgba(217,70,239,0.4)]"
                             : "border-white/15 bg-white/[0.03] text-zinc-300 hover:border-white/40 hover:text-white"
                         }`}
                       >
@@ -258,7 +258,7 @@ export default function App() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-zinc-500 sm:flex-row">
           <span className="flex items-center gap-2">
-            <img src="/favicon.svg" alt="" aria-hidden="true" className="h-5 w-5" />
+            <img src="/goat-mark.svg" alt="" aria-hidden="true" className="h-5 w-5" />
             <span>
               <span className="font-black text-zinc-300">GOAT Debate</span> — one vote per
               browser, per debate. Change your mind anytime.
