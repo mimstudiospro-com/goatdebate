@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { fetchAllDebates } from "./lib/api";
 import type { DebateWithTally } from "./lib/api";
 import { consumeOAuthReturn, fetchIsAdmin, getDisplayName, signOut, useSession } from "./lib/auth";
-import { parseHash } from "./lib/routes";
+import { parseHash, parsePathname } from "./lib/routes";
 import type { Route } from "./lib/routes";
+import { applyRouteMeta } from "./lib/seo";
 import { supabaseConfigured } from "./lib/supabase";
 import { getVoterToken, formatVotes } from "./lib/votes";
 import { SPORT_FILTERS, sportCategory, sportIcon } from "./lib/debates";
@@ -21,6 +22,15 @@ import StreakCard from "./components/StreakCard";
 import VoteOfTheDay from "./components/VoteOfTheDay";
 
 function routeFromHash(): Route {
+  // Clean-path entry point (e.g. /debate/jordan-vs-lebron from a
+  // search result or a shared link): the build serves index.html at
+  // that path, so normalize it to the hash form the router uses.
+  const clean = parsePathname(window.location.pathname);
+  if (clean) {
+    const hash = `#/${window.location.pathname.replace(/^\//, "")}`;
+    window.history.replaceState(null, "", hash);
+    return clean;
+  }
   return parseHash(window.location.hash);
 }
 
@@ -42,6 +52,11 @@ export default function App() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  // Per-route title, description, canonical and OG tags.
+  useEffect(() => {
+    applyRouteMeta(route);
+  }, [route]);
 
   useEffect(() => {
     let cancelled = false;

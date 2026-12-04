@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://goatdebate.mimstudiospro.com/sitemap.xml
