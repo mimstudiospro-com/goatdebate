@@ -43,4 +43,4 @@ Montana was perfect when it mattered most. Brady mattered most more often than a
 Ali''s case is the résumé: wins over Liston, Frazier, and Foreman, three-time heavyweight champion, and a cultural shadow no athlete has matched. Tyson''s case is the terror: 44 knockouts, the youngest heavyweight champion in history, and a peak so violent that opponents looked beaten before the first bell.
 
 Styles make fights, and these two styles never met. Ali danced and talked; Tyson stalked and destroyed. Who wins the fight that never happened? That is your call — and it is the loudest debate on this site for a reason.', 'published', '2026-12-02T12:00:00Z', 'goat')
-on conflict (slug) do nothing;
+on conflict (site, slug) do nothing;
