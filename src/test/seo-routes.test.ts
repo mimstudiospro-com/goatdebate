@@ -24,6 +24,8 @@ describe("parseHash", () => {
       slug: "messi-vs-ronaldo",
     });
     expect(parseHash("#/criteria")).toEqual({ view: "criteria" });
+    expect(parseHash("#/privacy")).toEqual({ view: "privacy" });
+    expect(parseHash("#/terms")).toEqual({ view: "terms" });
     expect(parseHash("")).toEqual({ view: "home" });
   });
 });
@@ -53,5 +55,7 @@ describe("routePath", () => {
     );
     expect(routePath({ view: "criteria" })).toBe("/criteria");
     expect(routePath({ view: "articles" })).toBe("/articles");
+    expect(routePath({ view: "privacy" })).toBe("/privacy");
+    expect(routePath({ view: "terms" })).toBe("/terms");
   });
 });

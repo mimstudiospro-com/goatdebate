@@ -86,6 +86,14 @@ export function applyRouteMeta(route: Route) {
       title = "Article — GOAT Debate";
       description = "The case for a GOAT, argued in full.";
       break;
+    case "privacy":
+      title = "Privacy — GOAT Debate";
+      description = "How GOAT Debate handles votes, comments, accounts, and subscriptions.";
+      break;
+    case "terms":
+      title = "Terms — GOAT Debate";
+      description = "The terms for voting, commenting, and subscribing on GOAT Debate.";
+      break;
     case "signin":
       title = "Sign in — GOAT Debate";
       description = HOME_DESCRIPTION;

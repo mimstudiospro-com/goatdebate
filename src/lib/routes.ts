@@ -14,7 +14,9 @@ export type Route =
   | { view: "article"; slug: string }
   | { view: "write" }
   | { view: "write-edit"; id: string }
-  | { view: "criteria" };
+  | { view: "criteria" }
+  | { view: "privacy" }
+  | { view: "terms" };
 
 const SLUG = "[a-z0-9-]+";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -25,6 +27,8 @@ export function parseRoutePath(path: string): Route {
   if (match) return { view: "debate", slug: match[1] };
   if (path === "signin") return { view: "signin" };
   if (path === "criteria") return { view: "criteria" };
+  if (path === "privacy") return { view: "privacy" };
+  if (path === "terms") return { view: "terms" };
   if (path === "articles") return { view: "articles" };
   match = path.match(new RegExp(`^articles/(${SLUG})$`));
   if (match) return { view: "article", slug: match[1] };
@@ -59,6 +63,10 @@ export function routePath(route: Route): string {
       return "/signin";
     case "criteria":
       return "/criteria";
+    case "privacy":
+      return "/privacy";
+    case "terms":
+      return "/terms";
     case "articles":
       return "/articles";
     case "article":

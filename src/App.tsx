@@ -20,6 +20,7 @@ import CriteriaPage from "./components/CriteriaPage";
 import { CriteriaHomeSection } from "./components/CriteriaBoard";
 import StreakCard from "./components/StreakCard";
 import VoteOfTheDay from "./components/VoteOfTheDay";
+import LegalPage from "./components/LegalPage";
 
 function routeFromHash(): Route {
   // Clean-path entry point (e.g. /debate/jordan-vs-lebron from a
@@ -158,7 +159,9 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pb-16">
-        {route.view === "debate" ? (
+        {route.view === "privacy" || route.view === "terms" ? (
+          <LegalPage kind={route.view} />
+        ) : route.view === "debate" ? (
           <div className="pt-6">
             <DebatePage slug={route.slug} votingEnabled={supabaseConfigured} />
           </div>
@@ -281,13 +284,13 @@ export default function App() {
             </span>
           </span>
           <span className="flex items-center gap-4">
-            <a href="#/criteria" className="font-bold text-zinc-400 hover:text-gold">
-              GOAT of Criteria
+            <a href="#/privacy" className="font-bold text-zinc-400 hover:text-gold">
+              Privacy
             </a>
-            <a href="#/articles" className="font-bold text-zinc-400 hover:text-gold">
-              Articles
+            <a href="#/terms" className="font-bold text-zinc-400 hover:text-gold">
+              Terms
             </a>
-            <span>© {new Date().getFullYear()} GOAT Debate</span>
+            <span>© {new Date().getFullYear()} mimstudiospro</span>
           </span>
         </div>
       </footer>
