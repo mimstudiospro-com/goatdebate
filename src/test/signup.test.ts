@@ -26,10 +26,15 @@ function user(overrides: Partial<User> = {}): User {
 describe("signUpWithPassword", () => {
   beforeEach(() => {
     mockSignUp.mockReset();
+    Object.defineProperty(globalThis, "window", {
+      value: { location: { origin: "https://goatdebate.mimstudiospro.com" } },
+      configurable: true,
+    });
   });
 
   afterEach(() => {
     vi.clearAllMocks();
+    Reflect.deleteProperty(globalThis, "window");
   });
 
   it("creates the account with the display name in user_metadata", async () => {
@@ -38,7 +43,10 @@ describe("signUpWithPassword", () => {
     expect(mockSignUp).toHaveBeenCalledWith({
       email: "fan@example.com",
       password: "secret123",
-      options: { data: { display_name: "GoatFan" } },
+      options: {
+        data: { display_name: "GoatFan" },
+        emailRedirectTo: "https://goatdebate.mimstudiospro.com/",
+      },
     });
     expect(result).toEqual({ needsConfirmation: false });
   });

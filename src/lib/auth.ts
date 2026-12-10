@@ -71,7 +71,11 @@ export async function signUpWithPassword(
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { display_name: displayName } },
+    options: {
+      data: { display_name: displayName },
+      // Confirmation link returns here, not to the main site's Site URL.
+      emailRedirectTo: `${window.location.origin}/`,
+    },
   });
   if (error) throw new Error(error.message);
   return { needsConfirmation: !data.session };

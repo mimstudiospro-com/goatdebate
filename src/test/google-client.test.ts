@@ -13,7 +13,7 @@ describe("supabase client (Google OAuth / PKCE)", () => {
     mockCreateClient.mockClear();
   });
 
-  it("creates the client with PKCE flow and detectSessionInUrl, so the OAuth callback arrives as ?code=", async () => {
+  it("creates the client with PKCE, detectSessionInUrl, and a persisted auto-refreshing session", async () => {
     vi.stubEnv("VITE_SUPABASE_URL", "https://example.supabase.co");
     vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
     await import("../lib/supabase");
@@ -21,7 +21,7 @@ describe("supabase client (Google OAuth / PKCE)", () => {
     expect(mockCreateClient).toHaveBeenCalledWith(
       "https://example.supabase.co",
       "sb_publishable_test",
-      { auth: { flowType: "pkce", detectSessionInUrl: true } },
+      { auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } },
     );
   });
 
