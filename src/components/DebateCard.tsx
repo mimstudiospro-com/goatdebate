@@ -14,7 +14,7 @@ export default function DebateCard({ item }: { item: DebateWithTally }) {
   return (
     <a
       href={`#/debate/${debate.slug}`}
-      className="rise group relative block overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.05]"
+      className="rise group relative flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-white/25 hover:bg-white/[0.05]"
     >
       {/* Radial spotlight behind the leader. */}
       {leader && (
@@ -35,9 +35,9 @@ export default function DebateCard({ item }: { item: DebateWithTally }) {
         </span>
       </div>
 
-      <div className="relative mt-4 flex items-start justify-between gap-3">
+      <div className="relative mb-5 mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
         <div className="min-w-0">
-          <div className="font-display text-xl font-semibold leading-tight tracking-wide sm:text-2xl">
+          <div className="min-h-[3.5rem] font-display text-xl font-semibold leading-tight tracking-wide sm:min-h-[3.75rem] sm:text-2xl">
             {a.name}
           </div>
           <div className="mt-1 truncate text-sm text-zinc-400">{a.tagline}</div>
@@ -47,11 +47,11 @@ export default function DebateCard({ item }: { item: DebateWithTally }) {
             </span>
           )}
         </div>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-black/40 font-display text-xs font-bold text-fuchsia-400">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center self-center rounded-full border border-white/15 bg-black/40 font-display text-xs font-bold text-fuchsia-400">
           VS
         </div>
         <div className="min-w-0 text-right">
-          <div className="font-display text-xl font-semibold leading-tight tracking-wide sm:text-2xl">
+          <div className="min-h-[3.5rem] font-display text-xl font-semibold leading-tight tracking-wide sm:min-h-[3.75rem] sm:text-2xl">
             {b.name}
           </div>
           <div className="mt-1 truncate text-sm text-zinc-400">{b.tagline}</div>
@@ -64,7 +64,7 @@ export default function DebateCard({ item }: { item: DebateWithTally }) {
       </div>
 
       {/* Live split bar — Contender A gold, Contender B cyan. */}
-      <div className="relative mt-5 flex h-2.5 overflow-hidden rounded-full bg-white/10 shadow-[0_0_12px_rgba(217,70,239,0.15)]">
+      <div className="relative mt-auto flex h-2.5 overflow-hidden rounded-full bg-white/10 shadow-[0_0_12px_rgba(217,70,239,0.15)]">
         <div
           className="result-bar h-full bg-rival-a shadow-[0_0_10px_rgba(217,70,239,0.55)]"
           style={{ width: `${pcts[0].percent}%` }}

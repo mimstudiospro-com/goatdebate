@@ -111,17 +111,22 @@ export default function App() {
     <div className="min-h-screen bg-canvas text-zinc-100">
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4">
-          <a href="#/" className="flex items-center gap-2">
-            <img
-              src="/goat-mark.svg"
-              alt="GOAT Debate"
-              className="h-8 w-8"
-            />
-            <span className="text-2xl font-black tracking-tight">
-              <span className="text-gradient">GOAT</span> DEBATE
+          <div className="flex flex-col gap-1">
+            <a href="#/" className="flex items-center gap-2">
+              <img
+                src="/goat-mark.svg"
+                alt="GOAT Debate"
+                className="h-8 w-8"
+              />
+              <span className="whitespace-nowrap text-2xl font-black tracking-tight">
+                <span className="text-gradient">GOAT</span> DEBATE
+              </span>
+            </a>
+            <span className="hidden text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500 lg:block">
+              Settle it. Vote for your GOAT.
             </span>
-          </a>
-          <nav className="flex items-center gap-4 text-sm font-bold">
+          </div>
+          <nav className="flex w-full items-center justify-between gap-4 text-sm font-bold sm:w-auto sm:justify-start">
             <a href="#/criteria" className="text-zinc-300 hover:text-gold">
               Criteria
             </a>
@@ -152,9 +157,6 @@ export default function App() {
               </a>
             )}
           </nav>
-          <span className="hidden w-full text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500 lg:block">
-            Settle it. Vote for your GOAT.
-          </span>
         </div>
       </header>
 
@@ -240,7 +242,7 @@ export default function App() {
                         type="button"
                         onClick={() => setFilter(pill)}
                         aria-pressed={active}
-                        className={`rounded-full border px-4 py-2 text-sm font-bold transition-all ${
+                        className={`flex-1 basis-[28%] whitespace-nowrap rounded-full border px-4 py-2 text-center text-sm font-bold transition-all sm:flex-none sm:basis-auto ${
                           active
                             ? "border-transparent bg-gradient-to-r from-fuchsia-500 to-orange-400 text-black shadow-[0_0_16px_rgba(217,70,239,0.4)]"
                             : "border-white/15 bg-white/[0.03] text-zinc-300 hover:border-white/40 hover:text-white"
@@ -274,8 +276,8 @@ export default function App() {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 py-6 text-sm text-zinc-500 sm:flex-row">
-          <span className="flex items-center gap-2">
+        <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-2 px-4 py-6 text-sm text-zinc-500 sm:flex-row sm:items-center">
+          <span className="flex min-w-0 items-center gap-2">
             <img src="/goat-mark.svg" alt="" aria-hidden="true" className="h-5 w-5" />
             <span>
               <span className="font-black text-zinc-300">GOAT Debate</span> — one vote per
@@ -283,14 +285,14 @@ export default function App() {
               <span className="text-zinc-400"> No refunds on bad takes.</span>
             </span>
           </span>
-          <span className="flex items-center gap-4">
+          <span className="flex shrink-0 flex-wrap items-center gap-4">
             <a href="#/privacy" className="font-bold text-zinc-400 hover:text-gold">
               Privacy
             </a>
             <a href="#/terms" className="font-bold text-zinc-400 hover:text-gold">
               Terms
             </a>
-            <span>© {new Date().getFullYear()} mimstudiospro</span>
+            <span className="whitespace-nowrap">© {new Date().getFullYear()} mimstudiospro</span>
           </span>
         </div>
       </footer>

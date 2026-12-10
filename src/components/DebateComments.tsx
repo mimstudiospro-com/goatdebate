@@ -154,13 +154,13 @@ export default function DebateComments({
   return (
     <section className="mt-12 border-t border-line pt-8">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-2xl font-black tracking-tight">
+        <h2 className="shrink-0 whitespace-nowrap text-2xl font-black tracking-tight">
           Comments{" "}
           <span className="text-base font-bold text-gold">
             ({formatVotes(comments.length)})
           </span>
         </h2>
-        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
+        <span className="text-right text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
           Commenting is $1/month · Be decent
         </span>
       </div>

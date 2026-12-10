@@ -14,10 +14,10 @@ export default function VoteOfTheDay({ items }: { items: DebateWithTally[] }) {
   return (
     <section className="mt-10">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-2xl font-black tracking-tight">
+        <h2 className="shrink-0 whitespace-nowrap text-2xl font-black tracking-tight">
           Vote of the <span className="text-gold">Day</span>
         </h2>
-        <span className="text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">
+        <span className="text-right text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">
           Today's featured debate
         </span>
       </div>

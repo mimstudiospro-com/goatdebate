@@ -151,7 +151,7 @@ export default function DebatePage({
     return (
       <div
         key={c.id}
-        className={`rise relative overflow-hidden rounded-2xl border bg-white/[0.03] p-6 backdrop-blur-md ${
+        className={`rise relative flex h-full flex-col overflow-hidden rounded-2xl border bg-white/[0.03] p-6 backdrop-blur-md ${
           isMine ? `${accent.ring} bg-white/[0.05]` : "border-white/10"
         }`}
       >
@@ -186,13 +186,13 @@ export default function DebatePage({
         <h2 className="relative mt-4 font-display text-2xl font-semibold leading-tight tracking-wide sm:text-3xl">
           {c.name}
         </h2>
-        <p className="relative mt-1 text-zinc-400">{c.tagline}</p>
+        <p className="relative mb-5 mt-1 text-zinc-400">{c.tagline}</p>
 
         <button
           type="button"
           disabled={!votingEnabled || voting}
           onClick={() => void vote(c.id)}
-          className={`relative mt-5 w-full rounded-full py-3 text-base font-black uppercase tracking-wide transition-all hover:scale-[1.02] active:scale-[0.99] ${
+          className={`relative mt-auto w-full rounded-full py-3 text-base font-black uppercase tracking-wide transition-all hover:scale-[1.02] active:scale-[0.99] ${
             isMine ? "bg-zinc-700 text-zinc-300" : accent.button
           } disabled:cursor-not-allowed disabled:opacity-50`}
         >
