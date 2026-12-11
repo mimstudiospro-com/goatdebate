@@ -50,30 +50,41 @@ export default function ArticleEditor({
 
   useEffect(() => {
     if (!user || !isAdmin) return;
+    let cancelled = false;
     if (articleId) {
       setLoading(true);
       fetchAdminArticle(articleId)
         .then((row) => {
-          if (row) {
+          if (!cancelled && row) {
             setExisting(row);
             setTitle(row.title);
             setSlug(row.slug);
             setSlugTouched(true);
             setKind(row.kind === "post" ? "post" : "article");
-            setExcerpt(row.excerpt);
-            setBody(row.body_markdown);
+            setExcerpt(row.excerpt ?? "");
+            setBody(row.body_markdown ?? "");
             setCoverUrl(row.cover_image_url ?? "");
           }
         })
         .catch((e: unknown) => {
-          setLoadError(e instanceof Error ? e.message : "Failed to load the article");
+          if (!cancelled)
+            setLoadError(e instanceof Error ? e.message : "Failed to load the article");
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
     } else {
       fetchAdminArticles()
-        .then(setMine)
-        .catch(() => setMine([]));
+        .then((rows) => {
+          if (!cancelled) setMine(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setMine([]);
+        });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [articleId, user, isAdmin]);
 
   if (!user) {

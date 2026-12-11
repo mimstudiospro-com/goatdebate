@@ -521,7 +521,7 @@ describe("supabase/add-articles-amp-up.sql — the four launch articles", () => 
     expect(articles).toContain("Brady vs Montana: Who Owns the Quarterback Crown?");
     expect(articles).toContain("Ali vs Tyson: The Dream Fight That Never Happened");
     expect(articles).toMatch(/insert into public\.articles \(kind, slug, title, excerpt, body_markdown, status, published_at, site\)/i);
-    expect(articles).toMatch(/on conflict \(slug\) do nothing/i);
+    expect(articles).toMatch(/on conflict \(site, slug\) do nothing/i);
     // Bodies are the brief's full texts, verbatim.
     expect(articles).toContain("The debate survives because the evidence keeps growing on both sides.");
     expect(articles).toContain("Jordan was the best for a decade. LeBron has been great for a generation.");

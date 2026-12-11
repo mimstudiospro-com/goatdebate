@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchComments, likeComment, postComment, unlikeComment } from "../lib/api";
 import { getDisplayName, useSession } from "../lib/auth";
 import {
@@ -59,14 +59,19 @@ export default function DebateComments({
   const [subLoading, setSubLoading] = useState(true);
   const [myBadges] = useState(() => earnedLocalBadges(localFanStats()));
 
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
-      setComments(await fetchComments(debateId));
+      const rows = await fetchComments(debateId);
+      if (seq !== loadSeq.current) return;
+      setComments(rows);
       setLoadError(null);
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setLoadError(e instanceof Error ? e.message : "Failed to load comments");
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [debateId]);
 
@@ -76,7 +81,9 @@ export default function DebateComments({
 
   // Keep the thread fresh while the page is open.
   useEffect(() => {
-    const id = window.setInterval(() => void load(), 15_000);
+    const id = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 15_000);
     return () => window.clearInterval(id);
   }, [load]);
 

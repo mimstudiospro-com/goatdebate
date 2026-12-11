@@ -33,16 +33,22 @@ export default function DebatePage({
   // the tally only — the user id is what links a vote to a fan.
   const { user } = useSession();
 
+  // Sequence guard: polling every 10s can overlap a slow load, and a
+  // slug change mid-flight must not let the old debate overwrite the new.
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const all = await fetchAllDebates(getVoterToken());
+      if (seq !== loadSeq.current) return;
       const found = all.find((d) => d.debate.slug === slug);
       setItem(found ?? null);
       setLoadError(null);
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setLoadError(e instanceof Error ? e.message : "Failed to load this debate");
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [slug]);
 
@@ -53,7 +59,9 @@ export default function DebatePage({
 
   // Live results: refetch every 10s while the page is open.
   useEffect(() => {
-    const id = window.setInterval(() => void load(), 10_000);
+    const id = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 10_000);
     return () => window.clearInterval(id);
   }, [load]);
 

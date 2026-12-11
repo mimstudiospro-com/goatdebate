@@ -32,8 +32,12 @@ export function tallyFromCountRows(rows: { contender_id: string; votes: number }
   const counts: Record<string, number> = {};
   let total = 0;
   for (const row of rows) {
-    counts[row.contender_id] = row.votes;
-    total += row.votes;
+    // Count RPCs can return bigint counts as strings; coerce so
+    // totals/percentages never turn into NaN or string concatenation.
+    const votes = Number(row.votes);
+    const safe = Number.isFinite(votes) && votes > 0 ? votes : 0;
+    counts[row.contender_id] = safe;
+    total += safe;
   }
   return { counts, total };
 }

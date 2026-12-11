@@ -12,10 +12,10 @@ const flairSql = readFileSync(
 );
 
 describe("Championship Arena styling", () => {
-  it("uses the obsidian + gold-vs-cyan system", () => {
-    expect(css).toMatch(/--color-canvas: #09090b/);
-    expect(css).toMatch(/--color-rival-a: #f59e0b/);
-    expect(css).toMatch(/--color-rival-b: #06b6d4/);
+  it("uses the violet canvas + fuchsia-vs-cyan system", () => {
+    expect(css).toMatch(/--color-canvas: #150f2e/);
+    expect(css).toMatch(/--color-rival-a: #d946ef/);
+    expect(css).toMatch(/--color-rival-b: #22d3ee/);
     expect(card).toMatch(/bg-rival-a/);
     expect(card).toMatch(/bg-rival-b/);
     expect(page).toMatch(/bg-rival-a/);

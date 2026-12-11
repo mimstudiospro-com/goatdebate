@@ -7,7 +7,7 @@ const faviconSvg = readFileSync(new URL("../../public/favicon.svg", import.meta.
 
 describe("GOAT Debate logo mark", () => {
   it("the favicon is the Golden Crowned Horns & Shield SVG", () => {
-    expect(indexHtml).toMatch(/<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg" \/>/);
+    expect(indexHtml).toMatch(/<link rel="icon" type="image\/svg\+xml" href="\/goat-mark\.svg" \/>/);
     expect(indexHtml).not.toMatch(/goat-mark\.webp/);
   });
 
@@ -24,11 +24,11 @@ describe("GOAT Debate logo mark", () => {
   });
 
   it("the header renders the mark next to the GOAT DEBATE wordmark", () => {
-    expect(appTsx).toMatch(/<img\s+src="\/favicon\.svg"\s+alt="GOAT Debate"/);
-    expect(appTsx).toMatch(/<span className="text-gold">GOAT<\/span> DEBATE/);
+    expect(appTsx).toMatch(/src="\/goat-mark\.svg"\s+alt="GOAT Debate"/);
+    expect(appTsx).toMatch(/<span className="text-gradient">GOAT<\/span> DEBATE/);
   });
 
   it("the footer renders the mark next to the GOAT Debate name", () => {
-    expect(appTsx).toMatch(/<img src="\/favicon\.svg" alt="" aria-hidden="true" className="h-5 w-5" \/>/);
+    expect(appTsx).toMatch(/<img src="\/goat-mark\.svg" alt="" aria-hidden="true" className="h-5 w-5" \/>/);
   });
 });

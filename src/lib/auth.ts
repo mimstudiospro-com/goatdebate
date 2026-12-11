@@ -171,7 +171,12 @@ export function consumeOAuthReturn(): string | null {
 /** Sign out the current user. */
 export async function signOut(): Promise<void> {
   if (!supabaseConfigured || !supabase) return;
-  await supabase.auth.signOut();
+  try {
+    await supabase.auth.signOut();
+  } catch {
+    // Offline sign-out: supabase-js clears the local session anyway;
+    // never surface an unhandled rejection from the header button.
+  }
 }
 
 /**
@@ -188,14 +193,18 @@ export async function signOut(): Promise<void> {
  */
 export async function fetchIsAdmin(userId: string | null): Promise<boolean> {
   if (!supabaseConfigured || !supabase || !userId) return false;
-  const { data, error } = await supabase.rpc("has_role", {
-    _user_id: userId,
-    _role: "admin",
-  });
-  if (!error) return data === true;
-  // Pre-rotation fallback: still pointed at the GOAT project, where
-  // has_role does not exist. is_admin() only exists there.
-  const fallback = await supabase.rpc("is_admin");
-  if (fallback.error) return false;
-  return fallback.data === true;
+  try {
+    const { data, error } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+    if (!error) return data === true;
+    // Pre-rotation fallback: still pointed at the GOAT project, where
+    // has_role does not exist. is_admin() only exists there.
+    const fallback = await supabase.rpc("is_admin");
+    if (fallback.error) return false;
+    return fallback.data === true;
+  } catch {
+    return false;
+  }
 }

@@ -89,14 +89,19 @@ export async function fetchAllDebates(voterToken: string): Promise<DebateWithTal
             .map((c) => ({ id: c.id, debate_id: c.debate_id, name: c.name, tagline: c.tagline, sort_order: c.sort_order })),
         }));
 
-  return source.map((debate) => {
-    const mine = myVotes.find((v) => v.debate_id === debate.id);
-    return {
-      debate,
-      tally: tallyFromCountRows(counts.filter((c) => c.debate_id === debate.id)),
-      myVote: mine ? mine.contender_id : null,
-    };
-  });
+  // A debate whose contenders have not seeded yet (or were removed)
+  // would crash every card/page that destructures [a, b] — skip it
+  // until it has its two contenders.
+  return source
+    .filter((debate) => debate.contenders.length >= 2)
+    .map((debate) => {
+      const mine = myVotes.find((v) => v.debate_id === debate.id);
+      return {
+        debate,
+        tally: tallyFromCountRows(counts.filter((c) => c.debate_id === debate.id)),
+        myVote: mine ? mine.contender_id : null,
+      };
+    });
 }
 
 /** Cast (or change) this browser's vote. Upserted server-side by cast_vote.

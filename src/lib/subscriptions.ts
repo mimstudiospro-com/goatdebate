@@ -81,8 +81,12 @@ export function isActiveSubscription(sub: Subscription | null): boolean {
  */
 export async function fetchMySubscription(): Promise<Subscription | null> {
   if (!supabaseConfigured || !supabase) return null;
-  const { data, error } = await supabase.rpc("get_my_subscription");
-  if (error) return null;
-  const row = (data ?? [])[0] as Subscription | undefined;
-  return row ?? null;
+  try {
+    const { data, error } = await supabase.rpc("get_my_subscription");
+    if (error) return null;
+    const row = (data ?? [])[0] as Subscription | undefined;
+    return row ?? null;
+  } catch {
+    return null;
+  }
 }
