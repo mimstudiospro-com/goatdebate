@@ -21,6 +21,7 @@ import { CriteriaHomeSection } from "./components/CriteriaBoard";
 import StreakCard from "./components/StreakCard";
 import VoteOfTheDay from "./components/VoteOfTheDay";
 import LegalPage from "./components/LegalPage";
+import Reveal from "./components/Reveal";
 
 function routeFromHash(): Route {
   // Clean-path entry point (e.g. /debate/jordan-vs-lebron from a
@@ -188,7 +189,7 @@ export default function App() {
             <section className="pb-8 pt-10 text-center sm:pt-14">
               {/* Live total-votes counter — computed from the real
                   tally RPCs, never a hardcoded number. */}
-              <div className="flex justify-center">
+              <div className="hero-rise flex justify-center">
                 <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/40 bg-fuchsia-400/10 px-4 py-1.5 text-sm font-bold text-fuchsia-300">
                   <span className="live-dot inline-block h-2 w-2 rounded-full bg-red-500" />
                   LIVE ·{" "}
@@ -199,13 +200,13 @@ export default function App() {
                   votes cast
                 </span>
               </div>
-              <h1 className="mt-5 font-display text-6xl font-semibold leading-[0.95] tracking-wide sm:text-8xl">
+              <h1 className="hero-rise mt-5 font-display text-6xl font-semibold leading-[0.95] tracking-wide sm:text-8xl" style={{ animationDelay: "90ms" }}>
                 WHO IS THE <span className="text-gradient">GOAT?</span>
               </h1>
-              <p className="mx-auto mt-4 max-w-md text-lg text-zinc-400">
+              <p className="hero-rise mx-auto mt-4 max-w-md text-lg text-zinc-400" style={{ animationDelay: "180ms" }}>
                 The Greatest GOAT Debate Website of All Time
               </p>
-              <p className="mx-auto mt-2 max-w-md text-sm text-zinc-500">
+              <p className="hero-rise mx-auto mt-2 max-w-md text-sm text-zinc-500" style={{ animationDelay: "260ms" }}>
                 Twenty-two debates. Zero mercy. One vote per browser — make it count.
               </p>
               {!supabaseConfigured && (
@@ -223,7 +224,7 @@ export default function App() {
               </p>
             ) : (
               <>
-                <VoteOfTheDay items={items} />
+                <Reveal><VoteOfTheDay items={items} /></Reveal>
                 {/* Championship Arena: sport filter pills. */}
                 <div
                   className="mt-10 flex flex-wrap justify-center gap-2"
@@ -261,14 +262,16 @@ export default function App() {
                     .filter(
                       (item) => filter === "All" || sportCategory(item.debate.sport) === filter,
                     )
-                    .map((item) => (
-                      <DebateCard key={item.debate.id} item={item} />
+                    .map((item, i) => (
+                      <Reveal key={item.debate.id} delay={Math.min(i, 5) * 60} className="h-full">
+                        <DebateCard item={item} />
+                      </Reveal>
                     ))}
                 </div>
-                <div className="mt-10">
+                <Reveal className="mt-10">
                   <StreakCard />
-                </div>
-                <CriteriaHomeSection />
+                </Reveal>
+                <Reveal><CriteriaHomeSection /></Reveal>
               </>
             )}
           </>
