@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { fetchAllDebates } from "./lib/api";
 import type { DebateWithTally } from "./lib/api";
-import { consumeOAuthReturn, fetchIsAdmin, getDisplayName, signOut, useSession } from "./lib/auth";
+import {
+  consumeOAuthReturn,
+  fetchIsAdmin,
+  getDisplayName,
+  parseAuthRedirectError,
+  signOut,
+  useSession,
+} from "./lib/auth";
 import { parseHash, parsePathname } from "./lib/routes";
 import type { Route } from "./lib/routes";
 import { applyRouteMeta } from "./lib/seo";
@@ -13,6 +20,7 @@ import AnimatedNumber from "./components/AnimatedNumber";
 import DebateCard from "./components/DebateCard";
 import DebatePage from "./components/DebatePage";
 import SignInPage from "./components/SignInPage";
+import ResetPasswordPage from "./components/ResetPasswordPage";
 import ArticleList from "./components/ArticleList";
 import ArticlePage from "./components/ArticlePage";
 import ArticleEditor from "./components/ArticleEditor";
@@ -24,13 +32,34 @@ import LegalPage from "./components/LegalPage";
 import Reveal from "./components/Reveal";
 
 function routeFromHash(): Route {
+  // A failed auth redirect (expired reset/confirmation link, denied
+  // OAuth) arrives with error params instead of a session, and the
+  // error fragment replaces the route hash. Stash a plain-language
+  // message for the sign-in page (which opens in forgot-password
+  // mode) instead of silently landing on the home page.
+  const authError = parseAuthRedirectError(
+    window.location.hash,
+    window.location.search,
+  );
+  if (authError) {
+    try {
+      window.sessionStorage.setItem("goatdebate-auth-error", authError);
+    } catch {
+      // Storage unavailable — sign-in still opens, just without the note.
+    }
+    window.history.replaceState(null, "", "#/signin");
+    return { view: "signin" };
+  }
   // Clean-path entry point (e.g. /debate/jordan-vs-lebron from a
   // search result or a shared link): the build serves index.html at
   // that path, so normalize it to the hash form the router uses.
+  // The query string is preserved before the hash so a PKCE auth
+  // code landing on a clean path (e.g. /reset-password?code=…)
+  // stays where the Supabase client expects it.
   const clean = parsePathname(window.location.pathname);
   if (clean) {
     const hash = `#/${window.location.pathname.replace(/^\//, "")}`;
-    window.history.replaceState(null, "", hash);
+    window.history.replaceState(null, "", `/${window.location.search}${hash}`);
     return clean;
   }
   return parseHash(window.location.hash);
@@ -170,6 +199,8 @@ export default function App() {
           </div>
         ) : route.view === "signin" ? (
           <SignInPage />
+        ) : route.view === "reset-password" ? (
+          <ResetPasswordPage />
         ) : route.view === "criteria" ? (
           <CriteriaPage />
         ) : route.view === "articles" ? (

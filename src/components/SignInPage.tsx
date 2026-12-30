@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   consumeOAuthReturn,
+  requestPasswordReset,
   signInWithGoogle,
   signInWithPassword,
   signUpWithPassword,
@@ -40,15 +41,36 @@ function GoogleMark() {
  * it regardless of what the UI shows.
  */
 export default function SignInPage() {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  // An expired/failed auth link lands on sign-in with the message
+  // stashed by App (see routeFromHash): open straight in
+  // forgot-password mode so a fresh link is one step away. Peek in
+  // the initializers (StrictMode may render twice), clear in effect.
+  const [stashedAuthError] = useState<string | null>(() => {
+    try {
+      return window.sessionStorage.getItem("goatdebate-auth-error");
+    } catch {
+      return null;
+    }
+  });
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(
+    stashedAuthError ? "forgot" : "signin",
+  );
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(stashedAuthError);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.removeItem("goatdebate-auth-error");
+    } catch {
+      // Storage unavailable — the message simply shows again next visit.
+    }
+  }, []);
 
   function goHome() {
     window.location.hash = consumeOAuthReturn() ?? "#/";
@@ -56,7 +78,12 @@ export default function SignInPage() {
 
   async function submit() {
     if (busy) return;
-    if (!email.trim() || !password) {
+    if (mode === "forgot") {
+      if (!email.trim()) {
+        setError("Enter the email you signed up with.");
+        return;
+      }
+    } else if (!email.trim() || !password) {
       setError("Enter your email and password.");
       return;
     }
@@ -79,7 +106,14 @@ export default function SignInPage() {
     setError(null);
     setNotice(null);
     try {
-      if (mode === "signup") {
+      if (mode === "forgot") {
+        await requestPasswordReset(email.trim());
+        // Supabase answers success even when no account exists for
+        // the email, so the notice must not claim one was sent.
+        setNotice(
+          "If an account exists for that email, a password reset link is on its way. Open it in this same browser.",
+        );
+      } else if (mode === "signup") {
         const { needsConfirmation } = await signUpWithPassword(
           email.trim(),
           password,
@@ -118,6 +152,7 @@ export default function SignInPage() {
   }
 
   const isSignup = mode === "signup";
+  const isForgot = mode === "forgot";
 
   return (
     <section className="mx-auto max-w-md pt-10 sm:pt-14">
@@ -125,6 +160,10 @@ export default function SignInPage() {
         {isSignup ? (
           <>
             Join the <span className="text-gold">argument</span>
+          </>
+        ) : isForgot ? (
+          <>
+            Forgot <span className="text-gold">password</span>
           </>
         ) : (
           <>
@@ -135,9 +174,13 @@ export default function SignInPage() {
       <p className="mt-3 text-center text-sm text-zinc-400">
         {isSignup
           ? "A free account lets you vote and enter the GOAT of Criteria contest — commenting takes a $1/month subscription. Voting stays open to everyone."
-          : "Sign in to vote, comment ($1/month), and join the GOAT of Criteria contest. Everyone else just votes."}
+          : isForgot
+            ? "Enter your account email and we'll send a link to set a new password. It works on every mimstudiospro site."
+            : "Sign in to vote, comment ($1/month), and join the GOAT of Criteria contest. Everyone else just votes."}
       </p>
 
+      {!isForgot && (
+        <>
       <button
         type="button"
         onClick={() => void google()}
@@ -153,9 +196,11 @@ export default function SignInPage() {
         <span>or {isSignup ? "create an account with email" : "sign in with email"}</span>
         <span className="h-px flex-1 bg-line" />
       </div>
+        </>
+      )}
 
       <form
-        className="mt-5 rounded-2xl border border-line bg-panel p-4 sm:p-5"
+        className={`${isForgot ? "mt-8" : "mt-5"} rounded-2xl border border-line bg-panel p-4 sm:p-5`}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -200,6 +245,8 @@ export default function SignInPage() {
           className="mt-2 w-full rounded-xl border border-line bg-panel-2 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-gold focus:outline-none disabled:opacity-50"
         />
 
+        {!isForgot && (
+          <>
         <label
           className="mt-4 block text-xs font-bold uppercase tracking-[0.18em] text-zinc-400"
           htmlFor="signin-password"
@@ -216,6 +263,8 @@ export default function SignInPage() {
           placeholder={isSignup ? "At least 6 characters" : "Your password"}
           className="mt-2 w-full rounded-xl border border-line bg-panel-2 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-gold focus:outline-none disabled:opacity-50"
         />
+          </>
+        )}
 
         {isSignup && (
           <>
@@ -252,12 +301,34 @@ export default function SignInPage() {
           </p>
         )}
 
+        {mode === "signin" && (
+          <p className="mt-3 text-right text-sm">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("forgot");
+                setError(null);
+                setNotice(null);
+              }}
+              className="font-bold text-gold hover:underline"
+            >
+              Forgot password?
+            </button>
+          </p>
+        )}
+
         <button
           type="submit"
           disabled={busy || !supabaseConfigured}
           className="mt-5 w-full rounded-full bg-gold py-3 text-sm font-black uppercase tracking-wide text-black transition-colors hover:bg-gold-deep disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? "Hold on…" : isSignup ? "Create account" : "Sign in"}
+          {busy
+            ? "Hold on…"
+            : isSignup
+              ? "Create account"
+              : isForgot
+                ? "Email me a reset link"
+                : "Sign in"}
         </button>
         {!supabaseConfigured && (
           <p className="mt-3 text-center text-xs text-zinc-500">
@@ -267,7 +338,22 @@ export default function SignInPage() {
       </form>
 
       <p className="mt-5 text-center text-sm text-zinc-400">
-        {isSignup ? (
+        {isForgot ? (
+          <>
+            Remembered it?{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signin");
+                setError(null);
+                setNotice(null);
+              }}
+              className="font-bold text-gold hover:underline"
+            >
+              Sign in
+            </button>
+          </>
+        ) : isSignup ? (
           <>
             Already have an account?{" "}
             <button

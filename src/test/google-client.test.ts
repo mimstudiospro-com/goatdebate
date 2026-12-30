@@ -21,7 +21,19 @@ describe("supabase client (Google OAuth / PKCE)", () => {
     expect(mockCreateClient).toHaveBeenCalledWith(
       "https://example.supabase.co",
       "sb_publishable_test",
-      { auth: { flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } },
+      {
+        auth: {
+          flowType: "pkce",
+          detectSessionInUrl: true,
+          // No window in the test env, so sharedAuthStorage() is
+          // undefined here; in a browser on a production host it is
+          // the Domain=.mimstudiospro.com cookie adapter (covered by
+          // sso-reset.test.ts).
+          storage: undefined,
+          persistSession: true,
+          autoRefreshToken: true,
+        },
+      },
     );
   });
 

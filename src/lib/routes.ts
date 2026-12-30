@@ -10,6 +10,7 @@ export type Route =
   | { view: "home" }
   | { view: "debate"; slug: string }
   | { view: "signin" }
+  | { view: "reset-password" }
   | { view: "articles" }
   | { view: "article"; slug: string }
   | { view: "write" }
@@ -26,6 +27,7 @@ export function parseRoutePath(path: string): Route {
   let match = path.match(new RegExp(`^debate/(${SLUG})$`));
   if (match) return { view: "debate", slug: match[1] };
   if (path === "signin") return { view: "signin" };
+  if (path === "reset-password") return { view: "reset-password" };
   if (path === "criteria") return { view: "criteria" };
   if (path === "privacy") return { view: "privacy" };
   if (path === "terms") return { view: "terms" };
@@ -61,6 +63,8 @@ export function routePath(route: Route): string {
       return `/debate/${route.slug}`;
     case "signin":
       return "/signin";
+    case "reset-password":
+      return "/reset-password";
     case "criteria":
       return "/criteria";
     case "privacy":

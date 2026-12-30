@@ -94,6 +94,11 @@ export function applyRouteMeta(route: Route) {
       title = "Terms — GOAT Debate";
       description = "The terms for voting, commenting, and subscribing on GOAT Debate.";
       break;
+    case "reset-password":
+      title = "Reset password — GOAT Debate";
+      description = HOME_DESCRIPTION;
+      noindex = true;
+      break;
     case "signin":
       title = "Sign in — GOAT Debate";
       description = HOME_DESCRIPTION;

@@ -52,6 +52,65 @@ export async function signInWithPassword(email: string, password: string): Promi
 }
 
 /**
+ * Email a password-reset link. The link returns to this site's
+ * reset page (`#/reset-password`), not the main site's Site URL:
+ * the PKCE `?code=` lands in the query string before the hash, the
+ * Supabase client exchanges it for a recovery session on load
+ * (detectSessionInUrl), and the reset page then calls
+ * updatePassword. Note the PKCE code verifier lives in the shared
+ * auth storage, so the link must be opened in the same browser that
+ * requested it. Supabase answers success whether or not the email
+ * has an account, so callers must not claim an email was sent.
+ * Throws with the Supabase message.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  if (!supabaseConfigured || !supabase) {
+    throw new Error("Sign-in is not connected yet");
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/#/reset-password`,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Set a new password for the signed-in (or recovery-session) user.
+ * Throws with the Supabase message.
+ */
+export async function updatePassword(password: string): Promise<void> {
+  if (!supabaseConfigured || !supabase) {
+    throw new Error("Sign-in is not connected yet");
+  }
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * A failed auth redirect (expired/already-used reset or confirmation
+ * link, denied OAuth) lands back here with error params in the hash
+ * and/or query instead of a session. Returns a plain-language
+ * message for the sign-in page, or null when the URL carries no
+ * auth error. Pure function of the two URL parts, so it is
+ * unit-testable without a browser.
+ */
+export function parseAuthRedirectError(hash: string, search: string): string | null {
+  const fromHash = new URLSearchParams(hash.replace(/^#\/?/, ""));
+  const fromSearch = new URLSearchParams(search.replace(/^\?/, ""));
+  const code = fromHash.get("error_code") ?? fromSearch.get("error_code");
+  const description =
+    fromHash.get("error_description") ?? fromSearch.get("error_description");
+  if (!code && !description && !fromHash.get("error") && !fromSearch.get("error")) {
+    return null;
+  }
+  if (code === "otp_expired") {
+    return "That link has expired or was already used. Request a new one below.";
+  }
+  return description
+    ? description.replace(/\+/g, " ")
+    : "That sign-in link didn't work. Request a new one below.";
+}
+
+/**
  * Create a free fan account (email + password + display name). Anyone
  * can sign up — this is what lets fans comment and enter the GOAT of
  * Criteria contest. Owner gating is untouched: writing articles still

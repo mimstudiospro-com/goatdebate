@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { sharedAuthStorage } from "./sharedCookieStorage";
 
 // Env values pasted with surrounding quotes/whitespace (a real past
 // incident) must not reach createClient: an invalid URL throws at
@@ -40,6 +41,13 @@ export const supabase: SupabaseClient | null =
         auth: {
           flowType: "pkce",
           detectSessionInUrl: true,
+          // Shared SSO: on production hosts the session lives in a
+          // Domain=.mimstudiospro.com cookie (see sharedCookieStorage),
+          // so signing in here, on the main site, or on any other
+          // participating subdomain signs you in everywhere — and one
+          // sign-out ends it everywhere. Localhost/preview keeps
+          // per-origin localStorage.
+          storage: sharedAuthStorage(),
           // Explicit (these are also the supabase-js defaults): the
           // session survives reloads and refreshes itself, so signing
           // in once on this site keeps the main-site account signed in.
